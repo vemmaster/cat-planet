@@ -183,28 +183,30 @@
   .dev-note { font-size: 11.5px; color: var(--ink-soft); line-height: 1.5; margin-top: 10px; }
 
   /* ---------- diary (nhật ký mèo — template từ state machine, localStorage) ---------- */
-  #diaryModal {
+  /* hộp thoại xác nhận trong game dùng chung kiểu với diary modal */
+  #diaryModal, #confirmModal {
     position: fixed; inset: 0; z-index: 18;
     display: flex; align-items: center; justify-content: center; padding: 16px;
     background: rgba(74, 63, 53, 0.35);
     backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
   }
-  #diaryModal.hidden { display: none; }
-  #diaryModal .card {
+  #diaryModal.hidden, #confirmModal.hidden { display: none; }
+  #diaryModal .card, #confirmModal .card {
     background: var(--card); border-radius: 26px; box-shadow: var(--shadow);
     padding: 20px 18px 16px; max-width: 480px; width: 100%; max-height: 82vh;
     display: flex; flex-direction: column;
   }
-  #diaryModal h2 { font-size: 20px; margin-bottom: 2px; }
-  #diaryModal .sub { font-size: 13px; color: var(--ink-soft); margin-bottom: 12px; line-height: 1.5; }
+  #diaryModal h2, #confirmModal h2 { font-size: 20px; margin-bottom: 2px; }
+  #diaryModal .sub, #confirmModal .sub { font-size: 13px; color: var(--ink-soft); margin-bottom: 12px; line-height: 1.5; }
+  #confirmModal .dev-toggle { margin: 2px 0 4px; font-size: 13.5px; }
   #diaryList { overflow-y: auto; flex: 1; min-height: 120px; }
   #diaryList .day { font-size: 13px; font-weight: 800; color: #c2275a; margin: 12px 0 6px; }
   #diaryList .day:first-child { margin-top: 0; }
   #diaryList .entry { display: flex; gap: 8px; font-size: 13.5px; line-height: 1.55; padding: 5px 0; border-top: 1px dashed #ecdcc8; }
   #diaryList .entry time { color: var(--ink-soft); font-weight: 700; white-space: nowrap; }
   #diaryList .empty { text-align: center; color: var(--ink-soft); font-size: 13.5px; line-height: 1.6; padding: 28px 12px; }
-  .diary-actions { display: flex; gap: 8px; margin-top: 12px; }
-  .diary-actions .btn { flex: 1; text-align: center; }
+  .diary-actions, .confirm-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .diary-actions .btn, .confirm-actions .btn { flex: 1; text-align: center; }
 
   @media (max-width: 640px) {
     #devPanel { top: auto; bottom: 12px; right: 12px; left: 12px; width: auto; max-height: 52vh; }
@@ -232,6 +234,7 @@
   <div class="spacer"></div>
   <button class="btn" id="changeBtn" title="Đổi mèo">🐱 Đổi mèo</button>
   <button class="btn" id="diaryBtn" title="Nhật ký mèo">📖 Nhật ký</button>
+  <button class="btn" id="freeCamBtn" type="button" title="Camera tự do / khóa isometric">🎥 Free camera</button>
 </div>
 
 <div id="hint">Chạm vào hoa để hoa rung &nbsp;•&nbsp; Chạm vào mèo để vuốt ve &nbsp;•&nbsp; Chạm vào vườn để bóng di chuyển — mèo sẽ tới quấn quýt</div>
@@ -243,13 +246,13 @@
     Mèo ở đây là <b>phiên bản kỷ niệm</b>, được dựng lại từ ảnh và lời kể của chủ để chủ vào thăm — không phải mèo còn sống thật.</p>
     <h3>Chọn mẫu lông cho mèo:</h3>
     <div class="fur-row">
-      <button class="fur selected" data-fur="tabby" type="button">
+      <button class="fur" data-fur="tabby" type="button">
         <div class="dot tabby"></div><div class="name">Cam vằn</div><div class="desc">ấm áp, tinh nghịch</div>
       </button>
       <button class="fur" data-fur="bicolor" type="button">
         <div class="dot bicolor"></div><div class="name">Xám – trắng</div><div class="desc">dịu dàng, điềm đạm</div>
       </button>
-      <button class="fur" data-fur="black" type="button">
+      <button class="fur selected" data-fur="black" type="button">
         <div class="dot black"></div><div class="name">Đen</div><div class="desc">chảnh nhẹ, bí ẩn</div>
       </button>
     </div>
@@ -311,13 +314,13 @@
       <button class="seg" data-teleport="random" type="button">→ Ngẫu nhiên</button>
     </div>
     <div class="dev-row">
-      <button class="seg active" data-fur-dev="tabby" type="button">Cam vằn</button>
+      <button class="seg" data-fur-dev="tabby" type="button">Cam vằn</button>
       <button class="seg" data-fur-dev="bicolor" type="button">Xám – trắng</button>
-      <button class="seg" data-fur-dev="black" type="button">Đen</button>
+      <button class="seg active" data-fur-dev="black" type="button">Đen</button>
     </div>
     <div class="dev-slider-row"><span>Phai</span><input type="range" id="fadeSlider" min="0" max="100" value="0" step="5"><b id="fadeVal">0%</b></div>
     <div class="dev-row"><button class="seg" id="careBtn" type="button">💗 Chăm (+25% hồi màu)</button></div>
-    <label class="dev-toggle"><input type="checkbox" id="haloToggle"> Halo mèo kỷ niệm (mờ, không bóng, hơi sáng)</label>
+    <label class="dev-toggle"><input type="checkbox" id="haloToggle" checked> Halo mèo kỷ niệm (mờ, không bóng, hơi sáng)</label>
   </div>
 
   <div class="dev-sec">
@@ -355,7 +358,8 @@
       <button class="seg" id="buildRandom" type="button">🎲 Layout ngẫu nhiên</button>
       <button class="seg" id="buildDefault" type="button">↺ Về mặc định</button>
     </div>
-    <p class="dev-note">Lưới 10×10 (ô 1,4) nằm trong đảo tròn — ô hồ/cây/đá có sẵn và ô ngoài đảo không đặt được. Tile nền (nước/đường/cỏ) thay mặt đất của ô, vật thể (cây/đá/hoa/nhà/hàng rào) đặt trên ô — một ô chứa được 1 tile nền + 1 vật thể. Nước, đường và hàng rào tự nối với ô kề cùng loại (tính lúc đặt, không lưu sẵn). Cỏ lát đổi màu theo mùa, nước/đường giữ màu cố định. 🎲 tạo layout ngẫu nhiên (~18 block, nước/đường/hàng rào xếp thành cụm), ↺ về 22 block mẫu (nhà + đường mòn + hồ nước + cỏ + hoa + cây + hàng rào) — cả hai đều thay toàn bộ layout hiện tại. Layout tự lưu trên máy. Đây là bản nháp của builder Vườn Riêng.</p>
+    <label class="dev-toggle"><input type="checkbox" id="buildConfirmToggle" checked> Hỏi trước khi xóa/thay layout</label>
+    <p class="dev-note">Lưới 10×10 (ô 1,4) nằm trong đảo tròn — ô hồ/cây/đá có sẵn và ô ngoài đảo không đặt được. Tile nền (nước/đường/cỏ) thay mặt đất của ô, vật thể (cây/đá/hoa/nhà/hàng rào) đặt trên ô — một ô chứa được 1 tile nền + 1 vật thể. Nước, đường và hàng rào tự nối với ô kề cùng loại (tính lúc đặt, không lưu sẵn). Cỏ lát đổi màu theo mùa, nước/đường giữ màu cố định. 🎲 tạo layout ngẫu nhiên (~18 block, nước/đường/hàng rào xếp thành cụm), ↺ về 22 block mẫu (nhà + đường mòn + hồ nước + cỏ + hoa + cây + hàng rào) — cả hai đều thay toàn bộ layout hiện tại. Xóa/thay layout hỏi lại bằng hộp thoại trong game (tick "Không hỏi lại nữa" để tắt hẳn; bật lại bằng checkbox trên). Layout tự lưu trên máy. Đây là bản nháp của builder Vườn Riêng.</p>
   </div>
 
   <div class="dev-sec">
@@ -365,6 +369,7 @@
       <span><b>Đổi sau:</b> <span id="roTimer">—</span></span>
       <span><b>Vị trí mèo:</b> <span id="roPos">—</span></span>
       <span><b>Phai:</b> <span id="roFade">0%</span></span>
+      <span><b>Bạn mèo:</b> <span id="roPals">—</span></span>
       <span><b>FPS:</b> <span id="roFps">—</span></span>
       <span><b>Draw calls:</b> <span id="roCalls">—</span></span>
       <span><b>Tam giác:</b> <span id="roTris">—</span></span>
@@ -372,7 +377,7 @@
   </div>
 
   <button class="btn" id="devReset" type="button">↺ Reset tất cả về mặc định</button>
-  <p class="dev-note">Panel dev-only, mặc định ẩn — bản chơi thật sẽ không có. Không có combat nên không có sát thương / máu / giáp / quái / boss. Bản chính vẫn là nắng ấm ban ngày; giờ &amp; mùa ở đây chỉ để xem trước art.</p>
+  <p class="dev-note">Panel dev-only, mặc định ẩn — bản chơi thật sẽ không có. Không có combat nên không có sát thương / máu / giáp / quái / boss. Bản chính vẫn là nắng ấm ban ngày; giờ &amp; mùa ở đây chỉ để xem trước art. Mở panel = camera tự do, đóng panel = về lock isometric.</p>
 </div>
 
 <div id="diaryModal" class="hidden">
@@ -384,6 +389,18 @@
       <button class="btn" id="diaryExport" type="button">⬇️ Xuất .md</button>
       <button class="btn" id="diaryClear" type="button">🗑️ Xóa</button>
       <button class="btn" id="diaryClose" type="button">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirmModal" class="hidden">
+  <div class="card">
+    <h2 id="confirmTitle">Xác nhận</h2>
+    <p class="sub" id="confirmMsg"></p>
+    <label class="dev-toggle"><input type="checkbox" id="confirmNoAsk"> Không hỏi lại nữa</label>
+    <div class="confirm-actions">
+      <button class="btn" id="confirmCancel" type="button">Hủy</button>
+      <button class="btn" id="confirmOk" type="button">Đồng ý</button>
     </div>
   </div>
 </div>
@@ -424,7 +441,7 @@ const DAY = {
 const MODEL_BASE_URL = 'https://pub-7498def9b7534803a929ed9b8ed645dc.r2.dev/cat-planet/models/';
 const MODEL_FILE = 'black-cat.glb';
 const MODEL_SCALE = 2.6; // model thật: cao 0.32m, dài 0.50m; phóng ~2.6x để dấu chân (~1.3) bằng mèo vẽ tạm — con số ước lượng, xem render live rồi chỉnh
-let furPattern = 'tabby';
+let furPattern = 'black'; // mặc định: mèo đen (mèo kỷ niệm đã mất, có halo)
 let started = false;
 let modelCat = null;      // gltf.scene — mèo đen Vinish
 let modelClips = [];      // Idle, Walk, Trot, Run, Sit, Meow
@@ -455,20 +472,28 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(DAY.sky);
 scene.fog = new THREE.Fog(DAY.fog, 22, 46);
 
+/* ---- camera mặc định: LOCK góc isometric ----
+   User thường: xoay quanh trục đứng + pan + zoom (7–15) được, góc nghiêng khóa cứng ở góc iso.
+   ISO_POLAR tính từ vị trí/tâm iso, không hard-code số. */
+const CAM_ISO_POS = [7.6, 8.6, 7.6], CAM_ISO_TGT = [0, 0.3, 0];
+const ISO_POLAR = Math.atan2(
+  Math.hypot(CAM_ISO_POS[0] - CAM_ISO_TGT[0], CAM_ISO_POS[2] - CAM_ISO_TGT[2]),
+  CAM_ISO_POS[1] - CAM_ISO_TGT[1]);
+
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
-camera.position.set(0, 8.2, 12.5);
+camera.position.set(...CAM_ISO_POS);
 
 const controls = new OrbitControls(camera, canvas);
-controls.target.set(0, 0.6, 0);
+controls.target.set(...CAM_ISO_TGT);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.enablePan = false;
+controls.enablePan = true;
 controls.minDistance = 7;
 controls.maxDistance = 15;
-controls.minPolarAngle = 0.9;
-controls.maxPolarAngle = 1.25;
-controls.minAzimuthAngle = -0.9;
-controls.maxAzimuthAngle = 0.9;
+controls.minPolarAngle = ISO_POLAR;
+controls.maxPolarAngle = ISO_POLAR;
+controls.minAzimuthAngle = -Infinity;
+controls.maxAzimuthAngle = Infinity;
 
 /* ---------------- lights ---------------- */
 const hemi = new THREE.HemisphereLight(DAY.hemiSky, DAY.hemiGround, DAY.hemiInt);
@@ -829,26 +854,7 @@ let sleepPose = 'curled';
 let happyTimer = 0;
 let groomNod = 0;
 
-function buildCat(pattern) {
-  if (cat) {
-    scene.remove(cat);
-    // chỉ dispose geometry của mèo vẽ tạm — geometry của model .glb dùng chung, dispose sẽ hỏng model
-    if (catParts) cat.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-  }
-  catParts = null;
-  modelActive = false;
-  // mẫu đen + model đã tải xong -> dùng model .glb thay mèo vẽ tạm
-  if (pattern === 'black' && modelReady) {
-    const g = new THREE.Group();
-    modelCat.scale.setScalar(MODEL_SCALE);
-    g.add(modelCat);
-    g.position.set(0.5, 0, 0.5);
-    scene.add(g);
-    cat = g;
-    modelActive = true;
-    setPose('sit');
-    return g;
-  }
+function makeProceduralCat(pattern) {
   const f = FURS[pattern] || FURS.tabby;
   const g = new THREE.Group();
   const bodyG = new THREE.Group(); // squash & stretch ở đây
@@ -953,12 +959,36 @@ function buildCat(pattern) {
   tailTip.position.set(0, 0.76, -0.18);
   tailG.add(tailTip);
 
-  g.position.set(0.5, 0, 0.5);
-  scene.add(g);
-  cat = g;
-  catParts = { bodyG, headG, eyes, paws, tailG, body, head };
+  return { group: g, parts: { bodyG, headG, eyes, paws, tailG, body, head } };
+}
+
+function buildCat(pattern) {
+  if (cat) {
+    scene.remove(cat);
+    // chỉ dispose geometry của mèo vẽ tạm — geometry của model .glb dùng chung, dispose sẽ hỏng model
+    if (catParts) cat.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  }
+  catParts = null;
+  modelActive = false;
+  // mẫu đen + model đã tải xong -> dùng model .glb thay mèo vẽ tạm
+  if (pattern === 'black' && modelReady) {
+    const g = new THREE.Group();
+    modelCat.scale.setScalar(MODEL_SCALE);
+    g.add(modelCat);
+    g.position.set(0.5, 0, 0.5);
+    scene.add(g);
+    cat = g;
+    modelActive = true;
+    setPose('sit');
+    return g;
+  }
+  const { group, parts } = makeProceduralCat(pattern);
+  group.position.set(0.5, 0, 0.5);
+  scene.add(group);
+  cat = group;
+  catParts = parts;
   setPose('sit');
-  return g;
+  return group;
 }
 
 /* ---- clip animation cho model .glb (Idle/Walk/Trot/Run/Sit/Meow) ---- */
@@ -982,6 +1012,36 @@ function applyStateClip() {
 }
 
 /* ---- tư thế ---- */
+function poseProceduralCat(g, parts, pose) {
+  if (!parts) return;
+  const { bodyG, headG, eyes, tailG } = parts;
+  // reset về mặc định rồi áp tư thế
+  bodyG.scale.set(1, 1, 1);
+  bodyG.rotation.set(0, 0, 0);
+  bodyG.position.set(0, 0, 0);
+  headG.position.set(0, 0.98, 0.52);
+  headG.rotation.set(0, 0, 0);
+  tailG.rotation.set(0, 0, 0);
+  g.rotation.z = 0;
+  eyes.forEach((e) => e.scale.set(1, 1, 1));
+
+  if (pose === 'sleep-curled') {
+    bodyG.scale.set(1.12, 0.62, 1.05);
+    headG.position.set(0, 0.72, 0.42);
+    headG.rotation.x = 0.55;
+    tailG.rotation.y = 2.1; // đuôi quấn quanh người
+    eyes.forEach((e) => e.scale.set(1, 0.08, 1));
+  } else if (pose === 'sleep-side') {
+    g.rotation.z = 1.32; // nằm nghiêng
+    bodyG.scale.set(1, 0.82, 1);
+    headG.rotation.z = -0.35;
+    eyes.forEach((e) => e.scale.set(1, 0.08, 1));
+  } else if (pose === 'groom') {
+    headG.rotation.x = 0.55; // cúi đầu liếm
+  }
+  parts.baseScaleX = bodyG.scale.x;
+  parts.baseScaleY = bodyG.scale.y;}
+
 function setPose(pose) {
   if (!cat) return;
   // mèo model .glb: tư thế = clip + scale/rotation của model (không có bodyG/headG để bẻ như mèo vẽ)
@@ -1005,33 +1065,7 @@ function setPose(pose) {
     return;
   }
   if (!catParts) return;
-  const { bodyG, headG, eyes, tailG } = catParts;
-  // reset về mặc định rồi áp tư thế
-  bodyG.scale.set(1, 1, 1);
-  bodyG.rotation.set(0, 0, 0);
-  bodyG.position.set(0, 0, 0);
-  headG.position.set(0, 0.98, 0.52);
-  headG.rotation.set(0, 0, 0);
-  tailG.rotation.set(0, 0, 0);
-  cat.rotation.z = 0;
-  eyes.forEach((e) => e.scale.set(1, 1, 1));
-
-  if (pose === 'sleep-curled') {
-    bodyG.scale.set(1.12, 0.62, 1.05);
-    headG.position.set(0, 0.72, 0.42);
-    headG.rotation.x = 0.55;
-    tailG.rotation.y = 2.1; // đuôi quấn quanh người
-    eyes.forEach((e) => e.scale.set(1, 0.08, 1));
-  } else if (pose === 'sleep-side') {
-    cat.rotation.z = 1.32; // nằm nghiêng
-    bodyG.scale.set(1, 0.82, 1);
-    headG.rotation.z = -0.35;
-    eyes.forEach((e) => e.scale.set(1, 0.08, 1));
-  } else if (pose === 'groom') {
-    headG.rotation.x = 0.55; // cúi đầu liếm
-  }
-  catParts.baseScaleX = bodyG.scale.x;
-  catParts.baseScaleY = bodyG.scale.y;
+  poseProceduralCat(cat, catParts, pose);
 }
 
 /* ---------------- state machine ---------------- */
@@ -1166,6 +1200,222 @@ function updateCat(dt, t) {
   }
 }
 
+/* ---------------- bạn mèo (2 mèo phụ — procedural, state machine rút gọn) ------------
+   Chỉ Miu là mèo chính: nhật ký + nút dev console + vuốt ve chính đều trỏ vào Miu.
+   Bơ (tabby) và Mít (bicolor) là cư dân của hành tinh — đi dạo/ngủ/liếm lông tự do,
+   gặp nhau thì chào "Meo~", thỉnh thoảng đi theo nhau. Chơi/kết bạn thôi, không sinh sản;
+   hệ tính cách/chemistry sâu vẫn là scope sau. Tên chỉ dùng trong code, không hiện UI. */
+const COMPANION_DEFS = [
+  { name: 'Bơ', pattern: 'tabby', pos: [-2.5, 0, 2.5] },
+  { name: 'Mít', pattern: 'bicolor', pos: [2.5, 0, -2.0] },
+];
+let companions = [];
+let greetCooldown = 0;
+let greetPartnerMain = null; // group của mèo đang chào Miu (nếu có)
+
+function spawnCompanions() {
+  COMPANION_DEFS.forEach((d) => {
+    const { group, parts } = makeProceduralCat(d.pattern);
+    group.position.set(...d.pos);
+    scene.add(group);
+    const c = {
+      name: d.name, group, parts,
+      state: 'sit', timer: rand(4, 9), target: new THREE.Vector3(),
+      sleepPose: 'curled', happy: 0, groomNod: 0, phase: Math.random() * Math.PI * 2,
+      greetWith: null, followTarget: null, followIsMain: false, retarget: 0,
+    };
+    poseProceduralCat(group, parts, 'sit');
+    companions.push(c);
+  });
+}
+function pickCompanionState(c) {
+  const table = [['sit', 0.25], ['walk', 0.3], ['groom', 0.2], ['sleep', 0.15], ['follow', 0.1]];
+  let r = Math.random();
+  for (const [s, w] of table) { if ((r -= w) <= 0) return s; }
+  return 'sit';
+}
+function setCompanionState(c, next, duration, partner) {
+  c.state = next;
+  c.timer = duration;
+  c.greetWith = null;
+  c.followTarget = null; c.followIsMain = false;
+  if (next === 'walk') {
+    const a = Math.random() * Math.PI * 2;
+    const r = rand(0.8, 6.4);
+    c.target.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    if (Math.hypot(c.target.x - 3.2, c.target.z - 2.2) < 2.0) c.target.x = -c.target.x; // tránh đi xuống hồ
+  } else if (next === 'sleep') {
+    c.sleepPose = Math.random() < 0.5 ? 'curled' : 'side';
+    poseProceduralCat(c.group, c.parts, c.sleepPose === 'curled' ? 'sleep-curled' : 'sleep-side');
+  } else if (next === 'sit') {
+    poseProceduralCat(c.group, c.parts, 'sit');
+  } else if (next === 'groom') {
+    poseProceduralCat(c.group, c.parts, 'groom');
+  } else if (next === 'greet') {
+    c.greetWith = partner || null;
+    poseProceduralCat(c.group, c.parts, 'sit');
+  } else if (next === 'follow') {
+    // đi theo Miu (50%) hoặc mèo còn lại — không theo mèo đang ngủ
+    const others = companions.filter((o) => o !== c && o.state !== 'sleep');
+    if ((Math.random() < 0.5 || !others.length) && catState !== 'sleep') {
+      c.followIsMain = true;
+    } else if (others.length) {
+      c.followTarget = pick(others);
+    } else {
+      c.state = 'sit'; c.timer = rand(3, 6);
+      poseProceduralCat(c.group, c.parts, 'sit');
+      return;
+    }
+    c.retarget = 0;
+  }
+}
+function faceToward(group, targetPos, dt) {
+  const dx = targetPos.x - group.position.x, dz = targetPos.z - group.position.z;
+  const targetAngle = Math.atan2(dx, dz);
+  let dA = targetAngle - group.rotation.y;
+  while (dA > Math.PI) dA -= Math.PI * 2;
+  while (dA < -Math.PI) dA += Math.PI * 2;
+  group.rotation.y += dA * Math.min(1, dt * 6);
+}
+function updateCompanion(c, dt, t) {
+  const { group, parts } = c;
+  const { bodyG, headG, paws, tailG } = parts;
+  // đuôi vẫy nhẹ luôn
+  if (tailG) {
+    const wagSpeed = c.happy > 0 ? 14 : 3.2;
+    tailG.rotation.y = Math.sin(t * wagSpeed + c.phase) * (c.happy > 0 ? 0.45 : 0.18);
+  }
+  // thở nhẹ khi ngồi/liếm lông
+  if ((c.state === 'sit' || c.state === 'groom') && c.happy <= 0) {
+    const b = 1 + Math.sin(t * 2.2 + c.phase) * 0.02;
+    bodyG.scale.y = (parts.baseScaleY || 1) * b;
+    bodyG.scale.x = parts.baseScaleX || 1;
+  }
+  // vui khi được vuốt ve: nảy squash & stretch
+  if (c.happy > 0) {
+    c.happy -= dt;
+    const k = Math.abs(Math.sin(c.happy * 9));
+    bodyG.scale.y = 1 - 0.12 * k;
+    bodyG.scale.x = 1 + 0.08 * k;
+    headG.rotation.z = Math.sin(c.happy * 9) * 0.12;
+    if (c.happy <= 0) poseProceduralCat(group, parts, c.state === 'sleep' ? (c.sleepPose === 'curled' ? 'sleep-curled' : 'sleep-side') : 'sit');
+  }
+  // liếm lông: đầu gật nhẹ
+  if (c.state === 'groom') {
+    c.groomNod += dt;
+    headG.rotation.x = 0.55 + Math.sin(c.groomNod * 5) * 0.12;
+  }
+  // đi bộ / đi theo
+  if (c.state === 'walk' || c.state === 'follow') {
+    if (c.state === 'follow') {
+      const targetSleeping = c.followIsMain ? catState === 'sleep' : (c.followTarget && c.followTarget.state === 'sleep');
+      if ((!c.followIsMain && !c.followTarget) || targetSleeping) {
+        setCompanionState(c, 'sit', rand(3, 6));
+      } else {
+        c.retarget -= dt;
+        if (c.retarget <= 0) {
+          c.retarget = 0.8;
+          const tp = c.followIsMain ? cat.position : c.followTarget.group.position;
+          c.target.set(tp.x, 0, tp.z);
+        }
+        const dd = Math.hypot(c.target.x - group.position.x, c.target.z - group.position.z);
+        if (dd < 1.0) setCompanionState(c, 'sit', rand(3, 7));
+      }
+    }
+    if (c.state === 'walk' || c.state === 'follow') {
+      const dx = c.target.x - group.position.x;
+      const dz = c.target.z - group.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.18) {
+        setCompanionState(c, 'sit', rand(3, 7));
+      } else {
+        const speed = 1.15;
+        const step = Math.min(dist, speed * dt);
+        group.position.x += (dx / dist) * step;
+        group.position.z += (dz / dist) * step;
+        faceToward(group, c.target, dt);
+        const bounce = Math.abs(Math.sin(t * 9 + c.phase));
+        bodyG.position.y = bounce * 0.06;
+        bodyG.scale.y = 1 - bounce * 0.05;
+        paws[0].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + c.phase)) * 0.09;
+        paws[1].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + Math.PI + c.phase)) * 0.09;
+        paws[2].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + Math.PI + c.phase)) * 0.09;
+        paws[3].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + c.phase)) * 0.09;
+      }
+    }
+  }
+  // đếm giờ đổi trạng thái
+  c.timer -= dt;
+  if (c.timer <= 0 && c.happy <= 0) {
+    if (c.state === 'sleep') {
+      const n = pickCompanionState(c);
+      setCompanionState(c, n === 'sleep' ? 'sit' : n, n === 'sleep' ? rand(3, 6) : rand(5, 12));
+    } else {
+      const n = pickCompanionState(c);
+      setCompanionState(c, n, n === 'sleep' ? rand(18, 32) : rand(5, 12));
+    }
+  }
+}
+function petCompanion(c) {
+  c.happy = 1.6;
+  const top = c.group.position.clone().add(new THREE.Vector3(0, 1.8, 0));
+  spawnBubble('Meo~', top, 'bubble');
+  spawnBubble('❤', top.clone().add(new THREE.Vector3(0.35, 0.1, 0)), 'heart');
+}
+
+/* ---- chào nhau khi gặp (khoảng cách < 1.2) ---- */
+function canGreet(a) {
+  if (a.main) return catState !== 'sleep' && catState !== 'greet' && catState !== 'walkToShadow' && catState !== 'snuggle' && happyTimer <= 0;
+  const c = a.c;
+  return c.state !== 'sleep' && c.state !== 'greet' && c.state !== 'follow' && c.happy <= 0;
+}
+function startGreeting(A, B) {
+  const dur = rand(3, 5);
+  [A, B].forEach((X) => {
+    if (X.main) {
+      setState('greet', dur);
+      setPose('sit');
+      greetPartnerMain = X === A ? B.group : A.group;
+    } else {
+      setCompanionState(X.c, 'greet', dur, X === A ? B.group : A.group);
+    }
+    const top = X.group.position.clone().add(new THREE.Vector3(0, 1.8, 0));
+    spawnBubble('Meo~', top, 'bubble');
+  });
+  const mid = A.group.position.clone().add(B.group.position).multiplyScalar(0.5).add(new THREE.Vector3(0, 1.9, 0));
+  spawnBubble('❤', mid, 'heart');
+}
+function updateGreetings(dt) {
+  greetCooldown -= dt;
+  // quay mặt về phía nhau + tim thỉnh thoảng trong lúc chào
+  if (cat && catState === 'greet' && greetPartnerMain) {
+    faceToward(cat, greetPartnerMain.position, dt);
+    if (Math.random() < dt * 0.25) spawnBubble('❤', cat.position.clone().add(new THREE.Vector3(0, 1.7, 0)), 'heart');
+  } else if (catState !== 'greet') greetPartnerMain = null;
+  companions.forEach((c) => {
+    if (c.state === 'greet' && c.greetWith) {
+      faceToward(c.group, c.greetWith.position, dt);
+      if (Math.random() < dt * 0.25) spawnBubble('❤', c.group.position.clone().add(new THREE.Vector3(0, 1.7, 0)), 'heart');
+    }
+  });
+  if (greetCooldown > 0 || !cat) return;
+  const actors = [{ group: cat, main: true }];
+  companions.forEach((c) => actors.push({ group: c.group, main: false, c }));
+  for (let a = 0; a < actors.length; a++) {
+    for (let b = a + 1; b < actors.length; b++) {
+      const A = actors[a], B = actors[b];
+      const d = Math.hypot(A.group.position.x - B.group.position.x, A.group.position.z - B.group.position.z);
+      if (d > 1.2) continue;
+      if (!canGreet(A) || !canGreet(B)) continue;
+      if (Math.random() < dt * 0.6) {
+        startGreeting(A, B);
+        greetCooldown = rand(6, 10);
+        return;
+      }
+    }
+  }
+}
+
 /* ---------------- bubbles (Meo~ / tim / Zzz) ---------------- */
 function projectToScreen(pos) {
   const v = pos.clone().project(camera);
@@ -1236,6 +1486,14 @@ canvas.addEventListener('pointerup', (e) => {
   if (hits.length) {
     petCat();
     return;
+  }
+  // 1b) chạm vào mèo phụ -> vuốt ve mèo đó (không ghi nhật ký — nhật ký chỉ của Miu)
+  for (const c of companions) {
+    const ch = raycaster.intersectObject(c.group, true);
+    if (ch.length) {
+      petCompanion(c);
+      return;
+    }
   }
   // 2) chạm vào hoa -> hoa rung + tung hạt sáng
   const flowerHits = raycaster.intersectObjects([bloomMesh, stemMesh]);
@@ -1329,6 +1587,8 @@ function animate() {
   // mèo
   if (started) {
     updateCat(dt, t);
+    companions.forEach((c) => updateCompanion(c, dt, t));
+    updateGreetings(dt);
     // Zzz khi ngủ
     if (catState === 'sleep') {
       zzzTimer -= dt;
@@ -1347,7 +1607,7 @@ function animate() {
    Chỉ có tính năng hợp với sim (thời gian/mùa/camera/trạng thái mèo/phai/vườn).
    KHÔNG có combat nên KHÔNG có: sát thương, máu, giáp, quái, boss, god mode.
    Giờ & mùa chỉ xem trước art — bản chính vẫn là nắng ấm ban ngày (DAY). */
-const dev = { time: 'morning', season: 'spring', cam: 'wide', freeFly: false };
+const dev = { time: 'morning', season: 'spring', cam: 'iso', freeFly: false };
 const treePuffs = tree.children.filter((o) => o.geometry && o.geometry.type === 'SphereGeometry');
 
 /* --- thời gian: đổi ánh sáng live để xem art trong mọi điều kiện --- */
@@ -1391,8 +1651,38 @@ function applySeason(key) {
   document.querySelectorAll('[data-season]').forEach((b) => b.classList.toggle('active', b.dataset.season === key));
 }
 
-/* --- camera: preset + bay tự do --- */
-const CAM_DEFAULT = { min: 7, max: 15, minPol: 0.9, maxPol: 1.25, minAz: -0.9, maxAz: 0.9 };
+/* --- camera: MỘT state + MỘT hàm apply, dùng chung cho dev toggle, preset và nút user ---
+   'iso': lock góc isometric — xoay trục đứng + pan + zoom (7–15) được, polar khóa cứng.
+   'free': tự do như free-fly cũ — polar/azimuth đầy đủ, distance 2–40, pan on. */
+let camMode = 'iso';
+const CAM_DEFAULT = { min: 7, max: 15 }; // chỉ còn giới hạn zoom (polar/azimuth cũ bỏ)
+function syncCamUI() {
+  const fft = document.querySelector('#freeFlyToggle');
+  if (fft) fft.checked = camMode === 'free';
+  const ub = document.querySelector('#freeCamBtn');
+  if (ub) ub.classList.toggle('active', camMode === 'free');
+}
+function applyCamMode(mode) {
+  camMode = mode;
+  dev.freeFly = mode === 'free';
+  if (mode === 'free') {
+    controls.minDistance = 2; controls.maxDistance = 40;
+    controls.minPolarAngle = 0.05; controls.maxPolarAngle = Math.PI - 0.05;
+    controls.minAzimuthAngle = -Infinity; controls.maxAzimuthAngle = Infinity;
+    controls.enablePan = true;
+  } else {
+    controls.minDistance = CAM_DEFAULT.min; controls.maxDistance = CAM_DEFAULT.max;
+    controls.minPolarAngle = ISO_POLAR; controls.maxPolarAngle = ISO_POLAR;
+    controls.minAzimuthAngle = -Infinity; controls.maxAzimuthAngle = Infinity;
+    controls.enablePan = true;
+    camera.position.set(...CAM_ISO_POS);
+    controls.target.set(...CAM_ISO_TGT);
+    dev.cam = 'iso';
+    document.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === 'iso'));
+  }
+  controls.update();
+  syncCamUI();
+}
 function applyCam(key) {
   if (!cat) return;
   let pos, tgt;
@@ -1400,7 +1690,7 @@ function applyCam(key) {
     pos = [cat.position.x + 2.2, 1.6, cat.position.z + 3.2];
     tgt = [cat.position.x, 0.7, cat.position.z];
   } else {
-    const p = { wide: { pos: [0, 8.2, 12.5], tgt: [0, 0.6, 0] }, top: { pos: [0, 14, 4], tgt: [0, 0, 0] }, pond: { pos: [6.5, 3.2, 6.5], tgt: [3.2, 0.3, 2.2] }, iso: { pos: [7.6, 8.6, 7.6], tgt: [0, 0.3, 0] } }[key];
+    const p = { wide: { pos: [0, 8.2, 12.5], tgt: [0, 0.6, 0] }, top: { pos: [0, 14, 4], tgt: [0, 0, 0] }, pond: { pos: [6.5, 3.2, 6.5], tgt: [3.2, 0.3, 2.2] }, iso: { pos: CAM_ISO_POS, tgt: CAM_ISO_TGT } }[key];
     if (!p) return;
     pos = p.pos; tgt = p.tgt;
   }
@@ -1410,23 +1700,6 @@ function applyCam(key) {
   dev.cam = key;
   document.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === key));
 }
-function setFreeFly(on) {
-  dev.freeFly = on;
-  if (on) {
-    controls.minDistance = 2; controls.maxDistance = 40;
-    controls.minPolarAngle = 0.05; controls.maxPolarAngle = Math.PI - 0.05;
-    controls.minAzimuthAngle = -Infinity; controls.maxAzimuthAngle = Infinity;
-    controls.enablePan = true;
-  } else {
-    controls.minDistance = CAM_DEFAULT.min; controls.maxDistance = CAM_DEFAULT.max;
-    controls.minPolarAngle = CAM_DEFAULT.minPol; controls.maxPolarAngle = CAM_DEFAULT.maxPol;
-    controls.minAzimuthAngle = CAM_DEFAULT.minAz; controls.maxAzimuthAngle = CAM_DEFAULT.maxAz;
-    controls.enablePan = false;
-    applyCam('wide');
-  }
-  controls.update();
-}
-
 /* --- mèo: ép trạng thái, teleport, phai, halo kỷ niệm --- */
 let fadeVal = 0;
 function applyFade(v) {
@@ -1460,7 +1733,7 @@ const TELEPORTS = {
   tree: () => [-2.2, -1.4],
   random: () => { const a = Math.random() * Math.PI * 2, r = rand(0.8, 6.4); return [Math.cos(a) * r, Math.sin(a) * r]; },
 };
-let haloOn = false;
+let haloOn = true; // mặc định: mèo chính là mèo kỷ niệm đã mất — có halo, không bóng
 const haloTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
@@ -1496,14 +1769,13 @@ function setHalo(on) {
 function resetDev() {
   applyTime('morning');
   applySeason('spring');
-  setFreeFly(false);
+  applyCam('iso'); // chỉ về lại góc isometric, không đổi chế độ camera (panel đang mở = free)
   setBuildMode(false);
-  const fft = document.querySelector('#freeFlyToggle'); if (fft) fft.checked = false;
-  buildCat('tabby'); furPattern = 'tabby';
-  document.querySelectorAll('.fur').forEach((b) => b.classList.toggle('selected', b.dataset.fur === 'tabby'));
-  document.querySelectorAll('[data-fur-dev]').forEach((b) => b.classList.toggle('active', b.dataset.furDev === 'tabby'));
+  buildCat('black'); furPattern = 'black';
+  document.querySelectorAll('.fur').forEach((b) => b.classList.toggle('selected', b.dataset.fur === 'black'));
+  document.querySelectorAll('[data-fur-dev]').forEach((b) => b.classList.toggle('active', b.dataset.furDev === 'black'));
   applyFade(0);
-  setHalo(false);
+  setHalo(true);
   clouds.forEach((c) => { c.visible = true; });
   sparkles.visible = true;
   butterflies.forEach((b) => { b.visible = true; });
@@ -1517,6 +1789,7 @@ const devBtn = document.querySelector('#devBtn');
 function setPanel(open) {
   devPanel.classList.toggle('hidden', !open);
   devBtn.classList.toggle('active', open);
+  applyCamMode(open ? 'free' : 'iso'); // mở panel (owner) = camera tự do; đóng = về lock isometric
 }
 devBtn.addEventListener('click', () => setPanel(devPanel.classList.contains('hidden')));
 document.querySelector('#devClose').addEventListener('click', () => setPanel(false));
@@ -1529,7 +1802,7 @@ if (location.hash === '#dev') setPanel(true);
 document.querySelectorAll('[data-time]').forEach((b) => b.addEventListener('click', () => applyTime(b.dataset.time)));
 document.querySelectorAll('[data-season]').forEach((b) => b.addEventListener('click', () => applySeason(b.dataset.season)));
 document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => applyCam(b.dataset.cam)));
-document.querySelector('#freeFlyToggle').addEventListener('change', (e) => setFreeFly(e.target.checked));
+document.querySelector('#freeFlyToggle').addEventListener('change', (e) => applyCamMode(e.target.checked ? 'free' : 'iso'));
 const CAT_DUR = { sit: 8, walk: 10, sleep: 25, groom: 8, snuggle: 0 };
 document.querySelectorAll('[data-catstate]').forEach((b) => b.addEventListener('click', () => {
   if (cat) setState(b.dataset.catstate, CAT_DUR[b.dataset.catstate] || 8);
@@ -1569,6 +1842,7 @@ function tickReadout() {
   if (el('roTimer')) el('roTimer').textContent = Math.max(0, stateTimer).toFixed(0) + 's';
   if (el('roPos') && cat) el('roPos').textContent = cat.position.x.toFixed(1) + ', ' + cat.position.z.toFixed(1);
   if (el('roFade')) el('roFade').textContent = fadeVal + '%';
+  if (el('roPals')) el('roPals').textContent = companions.length ? companions.map((c) => c.state).join(' • ') : '—';
   if (el('roFps')) el('roFps').textContent = _fps.toFixed(0);
   if (el('roCalls')) el('roCalls').textContent = renderer.info.render.calls;
   if (el('roTris')) el('roTris').textContent = renderer.info.render.triangles.toLocaleString('vi-VN');
@@ -1639,6 +1913,9 @@ function renderDiary() {
 function openDiary() { renderDiary(); document.querySelector('#diaryModal').classList.remove('hidden'); }
 function closeDiary() { document.querySelector('#diaryModal').classList.add('hidden'); }
 document.querySelector('#diaryBtn').addEventListener('click', openDiary);
+document.querySelector('#freeCamBtn').addEventListener('click', () => {
+  applyCamMode(camMode === 'free' ? 'iso' : 'free');
+});
 document.querySelector('#diaryClose').addEventListener('click', closeDiary);
 document.querySelector('#diaryModal').addEventListener('click', (e) => { if (e.target.id === 'diaryModal') closeDiary(); });
 document.querySelector('#diaryExport').addEventListener('click', () => {
@@ -1990,9 +2267,42 @@ document.querySelector('#buildDelete').addEventListener('click', () => {
   refreshAutotile(); // ô kề có thể mất nối
   saveBuild(); refreshBuildUI();
 });
-document.querySelector('#buildClear').addEventListener('click', () => {
+/* ---- hộp thoại xác nhận trong game (thay window.confirm ở Build) ----
+   Tick "Không hỏi lại nữa" + Đồng ý -> lưu cờ vào localStorage, không hỏi lại nữa.
+   Bật lại bằng checkbox "Hỏi trước khi xóa/thay layout" trong tab Build. */
+const BUILD_NOCONFIRM_KEY = 'catplanet-build-noconfirm-v1';
+let buildNoConfirm = false;
+try { buildNoConfirm = localStorage.getItem(BUILD_NOCONFIRM_KEY) === '1'; } catch (e) { /* private mode: mặc định hỏi */ }
+function setBuildNoConfirm(v) {
+  buildNoConfirm = v;
+  try { localStorage.setItem(BUILD_NOCONFIRM_KEY, v ? '1' : '0'); } catch (e) { /* bỏ qua */ }
+  const t = document.querySelector('#buildConfirmToggle'); if (t) t.checked = !v;
+}
+let confirmResolve = null;
+function askBuildConfirm(message) {
+  if (buildNoConfirm) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    confirmResolve = resolve;
+    document.querySelector('#confirmMsg').textContent = message;
+    document.querySelector('#confirmNoAsk').checked = false;
+    document.querySelector('#confirmModal').classList.remove('hidden');
+  });
+}
+function closeBuildConfirm(agreed) {
+  const noAsk = document.querySelector('#confirmNoAsk').checked;
+  document.querySelector('#confirmModal').classList.add('hidden');
+  if (agreed && noAsk) setBuildNoConfirm(true);
+  const r = confirmResolve; confirmResolve = null;
+  if (r) r(agreed);
+}
+document.querySelector('#confirmCancel').addEventListener('click', () => closeBuildConfirm(false));
+document.querySelector('#confirmOk').addEventListener('click', () => closeBuildConfirm(true));
+document.querySelector('#confirmModal').addEventListener('click', (e) => { if (e.target.id === 'confirmModal') closeBuildConfirm(false); });
+document.querySelector('#buildConfirmToggle').addEventListener('change', (e) => setBuildNoConfirm(!e.target.checked));
+setBuildNoConfirm(buildNoConfirm); // đồng bộ checkbox lúc khởi động
+document.querySelector('#buildClear').addEventListener('click', async () => {
   if (!buildGroup.children.length) return;
-  if (!window.confirm('Xóa hết ' + buildGroup.children.length + ' block đã đặt?')) return;
+  if (!await askBuildConfirm('Xóa hết ' + buildGroup.children.length + ' block đã đặt?')) return;
   [...buildGroup.children].forEach((g) => buildGroup.remove(g));
   selectBlock(null);
   saveBuild(); refreshBuildUI();
@@ -2018,8 +2328,8 @@ function randomNeighborCell(type, i, j) {
   }
   return null;
 }
-function randomLayout() {
-  if (buildGroup.children.length && !window.confirm('Tạo layout ngẫu nhiên sẽ thay toàn bộ ' + buildGroup.children.length + ' block hiện tại. Tiếp tục?')) return;
+async function randomLayout() {
+  if (buildGroup.children.length && !await askBuildConfirm('Tạo layout ngẫu nhiên sẽ thay toàn bộ ' + buildGroup.children.length + ' block hiện tại. Tiếp tục?')) return;
   clearBuildGroup();
   // cụm nước 2–3 ô kề nhau (autotile nối thành hồ)
   let c = randomPlaceableCell();
@@ -2059,8 +2369,8 @@ const DEFAULT_LAYOUT = [
   ['rock', 8, 2],
   ['fence', 5, 9], ['fence', 6, 9], ['fence', 7, 9],
 ];
-function defaultLayout() {
-  if (buildGroup.children.length && !window.confirm('Về layout mặc định sẽ thay toàn bộ ' + buildGroup.children.length + ' block hiện tại. Tiếp tục?')) return;
+async function defaultLayout() {
+  if (buildGroup.children.length && !await askBuildConfirm('Về layout mặc định sẽ thay toàn bộ ' + buildGroup.children.length + ' block hiện tại. Tiếp tục?')) return;
   clearBuildGroup();
   DEFAULT_LAYOUT.forEach(([type, i, j]) => tryPlaceBlock(type, { i, j }));
   saveBuild(); refreshBuildUI();
@@ -2092,7 +2402,10 @@ new GLTFLoader().loadAsync(MODEL_BASE_URL + MODEL_FILE).then((gltf) => {
 });
 
 /* ---------------- init ---------------- */
-buildCat('tabby');
+buildCat('black');
+spawnCompanions();
+setHalo(true);
+applyCamMode('iso');
 animate();
 </script>
 </body>

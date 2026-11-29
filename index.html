@@ -182,6 +182,30 @@
   #devReset { width: 100%; margin-top: 8px; }
   .dev-note { font-size: 11.5px; color: var(--ink-soft); line-height: 1.5; margin-top: 10px; }
 
+  /* ---------- diary (nhật ký mèo — template từ state machine, localStorage) ---------- */
+  #diaryModal {
+    position: fixed; inset: 0; z-index: 18;
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+    background: rgba(74, 63, 53, 0.35);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  #diaryModal.hidden { display: none; }
+  #diaryModal .card {
+    background: var(--card); border-radius: 26px; box-shadow: var(--shadow);
+    padding: 20px 18px 16px; max-width: 480px; width: 100%; max-height: 82vh;
+    display: flex; flex-direction: column;
+  }
+  #diaryModal h2 { font-size: 20px; margin-bottom: 2px; }
+  #diaryModal .sub { font-size: 13px; color: var(--ink-soft); margin-bottom: 12px; line-height: 1.5; }
+  #diaryList { overflow-y: auto; flex: 1; min-height: 120px; }
+  #diaryList .day { font-size: 13px; font-weight: 800; color: #c2275a; margin: 12px 0 6px; }
+  #diaryList .day:first-child { margin-top: 0; }
+  #diaryList .entry { display: flex; gap: 8px; font-size: 13.5px; line-height: 1.55; padding: 5px 0; border-top: 1px dashed #ecdcc8; }
+  #diaryList .entry time { color: var(--ink-soft); font-weight: 700; white-space: nowrap; }
+  #diaryList .empty { text-align: center; color: var(--ink-soft); font-size: 13.5px; line-height: 1.6; padding: 28px 12px; }
+  .diary-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .diary-actions .btn { flex: 1; text-align: center; }
+
   @media (max-width: 640px) {
     #devPanel { top: auto; bottom: 12px; right: 12px; left: 12px; width: auto; max-height: 52vh; }
     #devBtn { bottom: auto; top: 60px; }
@@ -207,6 +231,7 @@
   </div>
   <div class="spacer"></div>
   <button class="btn" id="changeBtn" title="Đổi mèo">🐱 Đổi mèo</button>
+  <button class="btn" id="diaryBtn" title="Nhật ký mèo">📖 Nhật ký</button>
 </div>
 
 <div id="hint">Chạm vào hoa để hoa rung &nbsp;•&nbsp; Chạm vào mèo để vuốt ve &nbsp;•&nbsp; Chạm vào vườn để bóng di chuyển — mèo sẽ tới quấn quýt</div>
@@ -229,8 +254,8 @@
       </button>
     </div>
     <button id="enterBtn" type="button">🌼 Vào thăm Đồng Cỏ Nắng</button>
-    <p class="foot">Bản prototype: 1 khu vườn + mèo tự đi/ngủ.<br>
-    Không cần tài khoản, không lưu dữ liệu.</p>
+    <p class="foot">Bản prototype: 1 khu vườn + mèo tự đi/ngủ + nhật ký.<br>
+    Không cần tài khoản — nhật ký chỉ lưu trên máy của bạn.</p>
   </div>
 </div>
 
@@ -263,6 +288,7 @@
       <button class="seg" data-cam="cat" type="button">🐱 Gần mèo</button>
       <button class="seg" data-cam="top" type="button">⬇️ Từ trên cao</button>
       <button class="seg" data-cam="pond" type="button">💧 Bên hồ</button>
+      <button class="seg" data-cam="iso" type="button">🔶 Góc isometric</button>
     </div>
     <label class="dev-toggle"><input type="checkbox" id="freeFlyToggle"> Bay tự do (mở hết giới hạn camera)</label>
   </div>
@@ -306,6 +332,27 @@
   </div>
 
   <div class="dev-sec">
+    <h4>🧱 Build map <small>— lưới vuông trong đảo tròn</small></h4>
+    <div class="dev-row"><button class="seg" id="buildToggle" type="button">🧱 Bật chế độ Build</button></div>
+    <div class="dev-row">
+      <button class="seg active" data-buildtype="tree" type="button">🌳 Cây</button>
+      <button class="seg" data-buildtype="rock" type="button">🪨 Đá</button>
+      <button class="seg" data-buildtype="flowers" type="button">🌼 Hoa</button>
+      <button class="seg" data-buildtype="water" type="button">💧 Nước</button>
+      <button class="seg" data-buildtype="house" type="button">🏠 Nhà</button>
+      <button class="seg" data-buildtype="grass" type="button">🌿 Cỏ</button>
+    </div>
+    <div class="dev-row">
+      <button class="seg" id="buildRotate" type="button">↻ Xoay 90°</button>
+      <button class="seg" id="buildMove" type="button">↔ Di chuyển</button>
+      <button class="seg" id="buildDelete" type="button">🗑️ Xóa block</button>
+    </div>
+    <div class="dev-read"><span><b>Đã chọn:</b> <span id="buildSel">—</span></span><span><b>Đã đặt:</b> <span id="buildCount">0/40</span></span></div>
+    <div class="dev-row"><button class="seg" id="buildClear" type="button">🗑️ Xóa hết layout</button></div>
+    <p class="dev-note">Lưới 10×10 (ô 1,4) nằm trong đảo tròn — ô hồ/cây/đá có sẵn và ô ngoài đảo không đặt được. Layout tự lưu trên máy. Block đặt thêm chưa đổi màu theo mùa. Đây là bản nháp của builder Vườn Riêng.</p>
+  </div>
+
+  <div class="dev-sec">
     <h4>📊 Thông tin</h4>
     <div class="dev-read">
       <span><b>Trạng thái:</b> <span id="roState">—</span></span>
@@ -320,6 +367,19 @@
 
   <button class="btn" id="devReset" type="button">↺ Reset tất cả về mặc định</button>
   <p class="dev-note">Panel dev-only, mặc định ẩn — bản chơi thật sẽ không có. Không có combat nên không có sát thương / máu / giáp / quái / boss. Bản chính vẫn là nắng ấm ban ngày; giờ &amp; mùa ở đây chỉ để xem trước art.</p>
+</div>
+
+<div id="diaryModal" class="hidden">
+  <div class="card">
+    <h2>📖 Nhật ký của Miu</h2>
+    <p class="sub">Miu làm gì trong ngày, nhật ký tự ghi lại — chỉ lưu trên máy của bạn, không bao giờ phai.</p>
+    <div id="diaryList"></div>
+    <div class="diary-actions">
+      <button class="btn" id="diaryExport" type="button">⬇️ Xuất .md</button>
+      <button class="btn" id="diaryClear" type="button">🗑️ Xóa</button>
+      <button class="btn" id="diaryClose" type="button">Đóng</button>
+    </div>
+  </div>
 </div>
 
 <script type="importmap">
@@ -926,6 +986,7 @@ function setState(next, duration) {
   } else if (next === 'groom') {
     setPose('groom');
   }
+  logDiary(next === 'snuggle' ? 'snuggle' : next, next === 'sleep' ? sleepPose : undefined);
 }
 
 function updateCat(dt, t) {
@@ -1047,6 +1108,33 @@ canvas.addEventListener('pointerup', (e) => {
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
 
+  // 0) chế độ Build: bấm block để chọn, bấm đất để đặt / di chuyển
+  if (buildMode) {
+    const bhits = raycaster.intersectObjects(buildGroup.children, true);
+    if (bhits.length) {
+      selectBlock(blockRoot(bhits[0].object));
+      return;
+    }
+    const pt = new THREE.Vector3();
+    if (raycaster.ray.intersectPlane(groundPlane, pt)) {
+      const cell = cellFromPoint(pt.x, pt.z);
+      if (cell) {
+        if (moveArmed && selectedBlock) {
+          if (canPlace(cell.i, cell.j)) {
+            selectedBlock.position.set(cell.x, 0, cell.z);
+            selectedBlock.userData.i = cell.i; selectedBlock.userData.j = cell.j;
+            selRing.position.set(cell.x, 0.07, cell.z);
+            moveArmed = false;
+            saveBuild(); refreshBuildUI();
+          }
+          return;
+        }
+        tryPlaceBlock(buildType, cell);
+      }
+    }
+    return;
+  }
+
   // 1) chạm vào mèo -> vuốt ve
   const hits = raycaster.intersectObject(cat, true);
   if (hits.length) {
@@ -1078,6 +1166,7 @@ function petCat() {
   const top = cat.position.clone().add(new THREE.Vector3(0, 1.8, 0));
   spawnBubble('Meo~', top, 'bubble');
   spawnBubble('❤', top.clone().add(new THREE.Vector3(0.35, 0.1, 0)), 'heart');
+  logDiary('pet');
 }
 
 /* ---------------- UI wiring ---------------- */
@@ -1095,6 +1184,7 @@ $('#enterBtn').addEventListener('click', () => {
   buildCat(furPattern);
   $('#start').classList.add('hidden');
   started = true;
+  logDiary('visit');
   setState('sit', 5);
 });
 
@@ -1212,7 +1302,7 @@ function applyCam(key) {
     pos = [cat.position.x + 2.2, 1.6, cat.position.z + 3.2];
     tgt = [cat.position.x, 0.7, cat.position.z];
   } else {
-    const p = { wide: { pos: [0, 8.2, 12.5], tgt: [0, 0.6, 0] }, top: { pos: [0, 14, 4], tgt: [0, 0, 0] }, pond: { pos: [6.5, 3.2, 6.5], tgt: [3.2, 0.3, 2.2] } }[key];
+    const p = { wide: { pos: [0, 8.2, 12.5], tgt: [0, 0.6, 0] }, top: { pos: [0, 14, 4], tgt: [0, 0, 0] }, pond: { pos: [6.5, 3.2, 6.5], tgt: [3.2, 0.3, 2.2] }, iso: { pos: [7.6, 8.6, 7.6], tgt: [0, 0.3, 0] } }[key];
     if (!p) return;
     pos = p.pos; tgt = p.tgt;
   }
@@ -1300,6 +1390,7 @@ function resetDev() {
   applyTime('morning');
   applySeason('spring');
   setFreeFly(false);
+  setBuildMode(false);
   const fft = document.querySelector('#freeFlyToggle'); if (fft) fft.checked = false;
   buildCat('tabby'); furPattern = 'tabby';
   document.querySelectorAll('.fur').forEach((b) => b.classList.toggle('selected', b.dataset.fur === 'tabby'));
@@ -1377,6 +1468,322 @@ function tickReadout() {
   if (haloOn && cat) halo.position.set(cat.position.x, 1.7, cat.position.z);
 }
 setInterval(tickReadout, 300);
+
+/* ---------------- diary (nhật ký mèo — template từ state machine, localStorage) ----------------
+   Spec (Master Plan §7 + BRIEF): nhật ký sinh từ log sự kiện bằng mẫu câu, không cần LLM;
+   chỉ lưu trên máy (localStorage); kỷ niệm + nhật ký không bao giờ phai theo mèo. */
+const DIARY_KEY = 'catplanet-diary-v1';
+const DIARY_MAX = 200;
+const DIARY_TEXT = {
+  visit: ['Bạn vào thăm Đồng Cỏ Nắng.'],
+  sit: ['Miu ngồi ngắm vườn.', 'Miu ngồi phơi nắng.', 'Miu ngồi nhìn bướm bay.'],
+  walk: ['Miu đi dạo quanh vườn.', 'Miu dạo một vòng quanh hồ.', 'Miu thong dong đi dạo.'],
+  groom: ['Miu ngồi liếm lông, chải chuốt.', 'Miu liếm lông sạch bóng.'],
+  'sleep-curled': ['Miu cuộn tròn ngủ dưới gốc cây.', 'Miu ngủ say, cuộn thành một cục bông.'],
+  'sleep-side': ['Miu nằm nghiêng ngủ dưới nắng.', 'Miu duỗi dài ngủ một giấc.'],
+  snuggle: ['Miu chạy tới quấn quýt bên bóng của bạn.', 'Miu cọ cọ vào bóng của bạn.'],
+  pet: ['Bạn vuốt ve Miu — Miu kêu Meo~.', 'Bạn vuốt ve Miu, đuôi Miu vẫy tít.'],
+};
+let diaryEntries = [];
+try {
+  diaryEntries = JSON.parse(localStorage.getItem(DIARY_KEY) || '[]');
+  if (!Array.isArray(diaryEntries)) diaryEntries = [];
+} catch (e) { diaryEntries = []; }
+function saveDiary() {
+  try { localStorage.setItem(DIARY_KEY, JSON.stringify(diaryEntries.slice(-DIARY_MAX))); } catch (e) { /* đầy bộ nhớ: bỏ qua, nhật ký chỉ là bản xem trước */ }
+}
+function logDiary(kind, sub) {
+  const key = kind === 'sleep' ? 'sleep-' + (sub || 'curled') : kind;
+  const lines = DIARY_TEXT[key] || DIARY_TEXT[kind];
+  if (!lines) return;
+  diaryEntries.push({ t: Date.now(), text: pick(lines) });
+  if (diaryEntries.length > DIARY_MAX) diaryEntries = diaryEntries.slice(-DIARY_MAX);
+  saveDiary();
+  if (!document.querySelector('#diaryModal').classList.contains('hidden')) renderDiary();
+}
+function fmtTime(ts) {
+  const d = new Date(ts);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+function fmtDay(ts) {
+  const d = new Date(ts);
+  return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
+}
+function renderDiary() {
+  const list = document.querySelector('#diaryList');
+  const today = fmtDay(Date.now());
+  if (!diaryEntries.length) {
+    list.innerHTML = '<p class="empty">Chưa có gì — Miu đang nằm dài chờ bạn vào thăm. 🌼</p>';
+    return;
+  }
+  let html = '', lastDay = '';
+  const sorted = [...diaryEntries].sort((a, b) => a.t - b.t);
+  for (const e of sorted) {
+    const day = fmtDay(e.t);
+    if (day !== lastDay) {
+      html += '<div class="day">' + (day === today ? 'Hôm nay — ' : '') + day + '</div>';
+      lastDay = day;
+    }
+    html += '<div class="entry"><time>' + fmtTime(e.t) + '</time><span>' + e.text + '</span></div>';
+  }
+  list.innerHTML = html;
+  list.scrollTop = list.scrollHeight;
+}
+function openDiary() { renderDiary(); document.querySelector('#diaryModal').classList.remove('hidden'); }
+function closeDiary() { document.querySelector('#diaryModal').classList.add('hidden'); }
+document.querySelector('#diaryBtn').addEventListener('click', openDiary);
+document.querySelector('#diaryClose').addEventListener('click', closeDiary);
+document.querySelector('#diaryModal').addEventListener('click', (e) => { if (e.target.id === 'diaryModal') closeDiary(); });
+document.querySelector('#diaryExport').addEventListener('click', () => {
+  let md = '# Nhật ký — Hành Tinh Mèo (Miu)\n\n> Xuất từ prototype Đồng Cỏ Nắng, ' + fmtDay(Date.now()) + '.\n\n';
+  let lastDay = '';
+  for (const e of [...diaryEntries].sort((a, b) => a.t - b.t)) {
+    const day = fmtDay(e.t);
+    if (day !== lastDay) { md += '## ' + day + '\n\n'; lastDay = day; }
+    md += '- ' + fmtTime(e.t) + ' — ' + e.text + '\n';
+  }
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'nhat-ky-hanh-tinh-meo.md';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+document.querySelector('#diaryClear').addEventListener('click', () => {
+  if (!diaryEntries.length) return;
+  if (!window.confirm('Xóa hết nhật ký của Miu trên máy này?')) return;
+  diaryEntries = [];
+  saveDiary();
+  renderDiary();
+});
+
+/* ---------------- build map (dev) — lưới vuông trong đảo tròn, bản nháp builder Vườn Riêng ----------------
+   Đảo tròn giữ nguyên làm vỏ hành tinh; lưới 10×10 (ô 1,4) là plot vuông để xếp block theo kiểu Garden Galaxy.
+   Ô hồ/cây/đá có sẵn + ô ngoài đảo không đặt được. Layout lưu localStorage. Mèo chưa tương tác với block đặt thêm. */
+const BUILD = { cols: 10, rows: 10, cell: 1.4, half: 7 };
+const BUILD_KEY = 'catplanet-build-v1';
+const BUILD_MAX = 40;
+const BUILD_TYPES = { tree: '🌳 Cây', rock: '🪨 Đá', flowers: '🌼 Hoa', water: '💧 Nước', house: '🏠 Nhà', grass: '🌿 Cỏ' };
+const BUILD_BLOCKED = [
+  { x: 3.2, z: 2.2, r: 2.1 },   // hồ
+  { x: -3.4, z: -2.6, r: 2.0 }, // gốc cây
+  { x: -5.2, z: 3.4, r: 1.2 },  // đá
+  { x: 5.4, z: -1.2, r: 1.4 },
+  { x: 1.2, z: -5.4, r: 1.1 },
+  { x: -1.8, z: 4.9, r: 1.05 },
+  { x: 6.1, z: 3.1, r: 1.15 },
+];
+let buildMode = false, buildType = 'tree', selectedBlock = null, moveArmed = false;
+
+const buildGroup = new THREE.Group();
+world.add(buildGroup);
+
+// lưới + ô highlight + vòng chọn (chỉ hiện ở chế độ Build)
+const gridPts = [];
+for (let k = 0; k <= BUILD.cols; k++) {
+  const c = -BUILD.half + k * BUILD.cell;
+  gridPts.push(new THREE.Vector3(c, 0.04, -BUILD.half), new THREE.Vector3(c, 0.04, BUILD.half));
+  gridPts.push(new THREE.Vector3(-BUILD.half, 0.04, c), new THREE.Vector3(BUILD.half, 0.04, c));
+}
+const gridLines = new THREE.LineSegments(
+  new THREE.BufferGeometry().setFromPoints(gridPts),
+  new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 }));
+gridLines.visible = false;
+world.add(gridLines);
+const buildHighlight = new THREE.Mesh(
+  new THREE.PlaneGeometry(BUILD.cell, BUILD.cell),
+  new THREE.MeshBasicMaterial({ color: 0x7ed07e, transparent: true, opacity: 0.35, depthWrite: false }));
+buildHighlight.rotation.x = -Math.PI / 2;
+buildHighlight.position.y = 0.06;
+buildHighlight.visible = false;
+world.add(buildHighlight);
+const selRing = new THREE.LineLoop(
+  new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-0.75, 0, -0.75), new THREE.Vector3(0.75, 0, -0.75),
+    new THREE.Vector3(0.75, 0, 0.75), new THREE.Vector3(-0.75, 0, 0.75)]),
+  new THREE.LineBasicMaterial({ color: 0xffb84d }));
+selRing.position.y = 0.07;
+selRing.visible = false;
+world.add(selRing);
+
+function cellFromPoint(x, z) {
+  const i = Math.floor((x + BUILD.half) / BUILD.cell);
+  const j = Math.floor((z + BUILD.half) / BUILD.cell);
+  if (i < 0 || i >= BUILD.cols || j < 0 || j >= BUILD.rows) return null;
+  return { i, j, x: -BUILD.half + (i + 0.5) * BUILD.cell, z: -BUILD.half + (j + 0.5) * BUILD.cell };
+}
+function isCellBlocked(i, j) {
+  const cx = -BUILD.half + (i + 0.5) * BUILD.cell, cz = -BUILD.half + (j + 0.5) * BUILD.cell;
+  if (Math.hypot(cx, cz) > 7.6) return 'outside';
+  for (const b of BUILD_BLOCKED) if (Math.hypot(cx - b.x, cz - b.z) < b.r) return 'fixed';
+  return null;
+}
+function occupiedAt(i, j) {
+  return buildGroup.children.some((g) => g.userData.i === i && g.userData.j === j);
+}
+function canPlace(i, j) { return !isCellBlocked(i, j) && !occupiedAt(i, j); }
+
+function makeBlock(type) {
+  const g = new THREE.Group();
+  if (type === 'tree') {
+    const trunk = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 1.3, 10), std(0xc89b6d)));
+    trunk.position.y = 0.65; g.add(trunk);
+    [[0, 1.85, 0, 0.85, 0x8ccb7a], [0.6, 1.5, 0.2, 0.6, 0xa5d98a], [-0.55, 1.55, -0.15, 0.58, 0x7fbf6a]].forEach(([x, y, z, r, c]) => {
+      const puff = shadowed(new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), std(c)));
+      puff.position.set(x, y, z); g.add(puff);
+    });
+  } else if (type === 'rock') {
+    const rock = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10), std(0xc9cdd2)));
+    rock.scale.y = 0.55; rock.position.y = 0.11; g.add(rock);
+  } else if (type === 'flowers') {
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2, rr = 0.32;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.32, 6), std(0x6faf5e));
+      stem.position.set(Math.cos(a) * rr, 0.16, Math.sin(a) * rr); g.add(stem);
+      const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 0), std(pick(FLOWER_COLORS)));
+      bloom.position.set(Math.cos(a) * rr, 0.36, Math.sin(a) * rr); g.add(bloom);
+    }
+  } else if (type === 'water') {
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.62, 28),
+      new THREE.MeshStandardMaterial({ color: 0x8ed0e8, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.92 }));
+    disc.rotation.x = -Math.PI / 2; disc.position.y = 0.05; g.add(disc);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.035, 8, 28), std(0xe8d9a0));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; g.add(ring);
+  } else if (type === 'house') {
+    const base = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.8), std(0xfff3dd)));
+    base.position.y = 0.28; g.add(base);
+    const roof = shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.78, 0.5, 4), std(0xe8916b)));
+    roof.position.y = 0.8; roof.rotation.y = Math.PI / 4; g.add(roof);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.05), std(0xc89b6d));
+    door.position.set(0, 0.16, 0.42); g.add(door);
+  } else if (type === 'grass') {
+    [[-0.25, 0, 0.55], [0.2, 0.15, 0.45], [0, -0.25, 0.65]].forEach(([x, z, h], k) => {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.13, h, 6), std(k % 2 ? 0x8ccb7a : 0x6faf5e));
+      tuft.position.set(x, h / 2, z); g.add(tuft);
+    });
+  }
+  return g;
+}
+
+function refreshBuildUI() {
+  const sel = document.querySelector('#buildSel');
+  if (sel) sel.textContent = selectedBlock
+    ? BUILD_TYPES[selectedBlock.userData.type] + ' — ô (' + selectedBlock.userData.i + ', ' + selectedBlock.userData.j + ')'
+    : '—';
+  const cnt = document.querySelector('#buildCount');
+  if (cnt) cnt.textContent = buildGroup.children.length + '/' + BUILD_MAX;
+  ['#buildRotate', '#buildMove', '#buildDelete'].forEach((s) => {
+    const el = document.querySelector(s); if (el) el.disabled = !selectedBlock;
+  });
+  const mv = document.querySelector('#buildMove');
+  if (mv) mv.classList.toggle('active', moveArmed);
+}
+function saveBuild() {
+  try {
+    localStorage.setItem(BUILD_KEY, JSON.stringify(buildGroup.children.map((g) => ({
+      t: g.userData.type, i: g.userData.i, j: g.userData.j, r: g.userData.rot || 0,
+    }))));
+  } catch (e) { /* đầy bộ nhớ: bỏ qua */ }
+}
+function placeBlock(type, i, j, rot = 0, save = true) {
+  const cell = { x: -BUILD.half + (i + 0.5) * BUILD.cell, z: -BUILD.half + (j + 0.5) * BUILD.cell };
+  const g = makeBlock(type);
+  g.position.set(cell.x, 0, cell.z);
+  g.rotation.y = rot;
+  g.userData = { type, i, j, rot };
+  buildGroup.add(g);
+  if (save) saveBuild();
+  refreshBuildUI();
+  return g;
+}
+function tryPlaceBlock(type, cell) {
+  if (!canPlace(cell.i, cell.j)) return false;
+  if (buildGroup.children.length >= BUILD_MAX) return false;
+  placeBlock(type, cell.i, cell.j);
+  return true;
+}
+function blockRoot(obj) {
+  let o = obj;
+  while (o && o.parent !== buildGroup) o = o.parent;
+  return o;
+}
+function selectBlock(g) {
+  selectedBlock = g || null;
+  moveArmed = false;
+  if (g) {
+    selRing.position.set(g.position.x, 0.07, g.position.z);
+    selRing.visible = true;
+  } else selRing.visible = false;
+  refreshBuildUI();
+}
+function setBuildMode(on) {
+  buildMode = on;
+  gridLines.visible = on;
+  if (!on) { buildHighlight.visible = false; selectBlock(null); }
+  const b = document.querySelector('#buildToggle');
+  if (b) { b.textContent = on ? '🧱 Tắt chế độ Build' : '🧱 Bật chế độ Build'; b.classList.toggle('active', on); }
+}
+function loadBuild() {
+  let items = [];
+  try { items = JSON.parse(localStorage.getItem(BUILD_KEY) || '[]'); } catch (e) { items = []; }
+  if (!Array.isArray(items)) return;
+  items.slice(0, BUILD_MAX).forEach((it) => {
+    if (BUILD_TYPES[it.t] && Number.isInteger(it.i) && Number.isInteger(it.j) && canPlace(it.i, it.j)) {
+      placeBlock(it.t, it.i, it.j, it.r || 0, false);
+    }
+  });
+  refreshBuildUI();
+}
+
+// ô highlight theo chuột (xanh = đặt được, đỏ = bị chặn)
+canvas.addEventListener('pointermove', (e) => {
+  if (!buildMode || !started) { buildHighlight.visible = false; return; }
+  pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const pt = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(groundPlane, pt)) {
+    const cell = cellFromPoint(pt.x, pt.z);
+    if (cell) {
+      buildHighlight.position.set(cell.x, 0.06, cell.z);
+      buildHighlight.material.color.setHex(canPlace(cell.i, cell.j) ? 0x7ed07e : 0xe06a5a);
+      buildHighlight.visible = true;
+      return;
+    }
+  }
+  buildHighlight.visible = false;
+});
+
+document.querySelector('#buildToggle').addEventListener('click', () => setBuildMode(!buildMode));
+document.querySelectorAll('[data-buildtype]').forEach((b) => b.addEventListener('click', () => {
+  buildType = b.dataset.buildtype;
+  document.querySelectorAll('[data-buildtype]').forEach((f) => f.classList.toggle('active', f === b));
+}));
+document.querySelector('#buildRotate').addEventListener('click', () => {
+  if (!selectedBlock) return;
+  selectedBlock.rotation.y += Math.PI / 2;
+  selectedBlock.userData.rot = selectedBlock.rotation.y;
+  saveBuild();
+});
+document.querySelector('#buildMove').addEventListener('click', () => {
+  if (!selectedBlock) return;
+  moveArmed = !moveArmed;
+  refreshBuildUI();
+});
+document.querySelector('#buildDelete').addEventListener('click', () => {
+  if (!selectedBlock) return;
+  buildGroup.remove(selectedBlock);
+  selectBlock(null);
+  saveBuild(); refreshBuildUI();
+});
+document.querySelector('#buildClear').addEventListener('click', () => {
+  if (!buildGroup.children.length) return;
+  if (!window.confirm('Xóa hết ' + buildGroup.children.length + ' block đã đặt?')) return;
+  [...buildGroup.children].forEach((g) => buildGroup.remove(g));
+  selectBlock(null);
+  saveBuild(); refreshBuildUI();
+});
+loadBuild();
+refreshBuildUI();
 
 /* ---------------- init ---------------- */
 buildCat('tabby');

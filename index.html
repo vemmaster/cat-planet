@@ -351,7 +351,11 @@
     </div>
     <div class="dev-read"><span><b>Đã chọn:</b> <span id="buildSel">—</span></span><span><b>Đã đặt:</b> <span id="buildCount">0/40</span></span></div>
     <div class="dev-row"><button class="seg" id="buildClear" type="button">🗑️ Xóa hết layout</button></div>
-    <p class="dev-note">Lưới 10×10 (ô 1,4) nằm trong đảo tròn — ô hồ/cây/đá có sẵn và ô ngoài đảo không đặt được. Tile nền (nước/đường/cỏ) thay mặt đất của ô, vật thể (cây/đá/hoa/nhà/hàng rào) đặt trên ô — một ô chứa được 1 tile nền + 1 vật thể. Nước, đường và hàng rào tự nối với ô kề cùng loại (tính lúc đặt, không lưu sẵn). Cỏ lát đổi màu theo mùa, nước/đường giữ màu cố định. Layout tự lưu trên máy. Đây là bản nháp của builder Vườn Riêng.</p>
+    <div class="dev-row">
+      <button class="seg" id="buildRandom" type="button">🎲 Layout ngẫu nhiên</button>
+      <button class="seg" id="buildDefault" type="button">↺ Về mặc định</button>
+    </div>
+    <p class="dev-note">Lưới 10×10 (ô 1,4) nằm trong đảo tròn — ô hồ/cây/đá có sẵn và ô ngoài đảo không đặt được. Tile nền (nước/đường/cỏ) thay mặt đất của ô, vật thể (cây/đá/hoa/nhà/hàng rào) đặt trên ô — một ô chứa được 1 tile nền + 1 vật thể. Nước, đường và hàng rào tự nối với ô kề cùng loại (tính lúc đặt, không lưu sẵn). Cỏ lát đổi màu theo mùa, nước/đường giữ màu cố định. 🎲 tạo layout ngẫu nhiên (~18 block, nước/đường/hàng rào xếp thành cụm), ↺ về 22 block mẫu (nhà + đường mòn + hồ nước + cỏ + hoa + cây + hàng rào) — cả hai đều thay toàn bộ layout hiện tại. Layout tự lưu trên máy. Đây là bản nháp của builder Vườn Riêng.</p>
   </div>
 
   <div class="dev-sec">
@@ -1993,6 +1997,76 @@ document.querySelector('#buildClear').addEventListener('click', () => {
   selectBlock(null);
   saveBuild(); refreshBuildUI();
 });
+function clearBuildGroup() {
+  [...buildGroup.children].forEach((g) => buildGroup.remove(g));
+  selectBlock(null);
+}
+function randomPlaceableCell() {
+  for (let k = 0; k < 40; k++) {
+    const i = Math.floor(Math.random() * BUILD.cols), j = Math.floor(Math.random() * BUILD.rows);
+    if (!isCellBlocked(i, j)) return { i, j };
+  }
+  return null;
+}
+function randomNeighborCell(type, i, j) {
+  // ô kề ngẫu nhiên mà đặt được (tránh ô bị chặn/đã có cùng loại) — cụm nối chắc chắn hơn
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => Math.random() - 0.5);
+  for (const d of dirs) {
+    const ni = i + d[0], nj = j + d[1];
+    if (ni < 0 || ni >= BUILD.cols || nj < 0 || nj >= BUILD.rows) continue;
+    if (canPlace(type, ni, nj)) return { i: ni, j: nj };
+  }
+  return null;
+}
+function randomLayout() {
+  if (buildGroup.children.length && !window.confirm('Tạo layout ngẫu nhiên sẽ thay toàn bộ ' + buildGroup.children.length + ' block hiện tại. Tiếp tục?')) return;
+  clearBuildGroup();
+  // cụm nước 2–3 ô kề nhau (autotile nối thành hồ)
+  let c = randomPlaceableCell();
+  if (c) {
+    tryPlaceBlock('water', c);
+    for (let k = 0; k < 2; k++) { const n = randomNeighborCell('water', c.i, c.j); if (n && tryPlaceBlock('water', n)) c = n; }
+  }
+  // đường mòn đi 3–4 bước ngẫu nhiên
+  c = randomPlaceableCell();
+  if (c) {
+    tryPlaceBlock('path', c);
+    for (let k = 0; k < 3; k++) { const n = randomNeighborCell('path', c.i, c.j); if (n && tryPlaceBlock('path', n)) c = n; }
+  }
+  // hàng rào chạy 2–3 ô kề nhau
+  c = randomPlaceableCell();
+  if (c) {
+    tryPlaceBlock('fence', c);
+    for (let k = 0; k < 2; k++) { const n = randomNeighborCell('fence', c.i, c.j); if (n && tryPlaceBlock('fence', n)) c = n; }
+  }
+  // rải phần còn lại: cỏ/hoa nhiều, cây/đá/nhà ít
+  [['grass', 3], ['flowers', 4], ['tree', 2], ['rock', 1], ['house', 1]].forEach(([type, count]) => {
+    for (let k = 0; k < count; k++) {
+      const cell = randomPlaceableCell();
+      if (cell) tryPlaceBlock(type, cell);
+    }
+  });
+  saveBuild(); refreshBuildUI();
+}
+// layout mẫu: 22 block — nhà + đường mòn ra giữa vườn, hồ nước 3 ô, cỏ, hoa, cây, hàng rào sau vườn
+const DEFAULT_LAYOUT = [
+  ['house', 1, 1],
+  ['path', 2, 1], ['path', 3, 1], ['path', 4, 2], ['path', 4, 3], ['path', 4, 4],
+  ['water', 7, 8], ['water', 8, 8], ['water', 6, 8],
+  ['grass', 5, 5], ['grass', 3, 5], ['grass', 6, 4],
+  ['flowers', 5, 4], ['flowers', 3, 6], ['flowers', 5, 7], ['flowers', 2, 6],
+  ['tree', 0, 2], ['tree', 9, 5],
+  ['rock', 8, 2],
+  ['fence', 5, 9], ['fence', 6, 9], ['fence', 7, 9],
+];
+function defaultLayout() {
+  if (buildGroup.children.length && !window.confirm('Về layout mặc định sẽ thay toàn bộ ' + buildGroup.children.length + ' block hiện tại. Tiếp tục?')) return;
+  clearBuildGroup();
+  DEFAULT_LAYOUT.forEach(([type, i, j]) => tryPlaceBlock(type, { i, j }));
+  saveBuild(); refreshBuildUI();
+}
+document.querySelector('#buildRandom').addEventListener('click', randomLayout);
+document.querySelector('#buildDefault').addEventListener('click', defaultLayout);
 loadBuild();
 refreshBuildUI();
 

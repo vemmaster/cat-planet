@@ -441,6 +441,10 @@ const DAY = {
 const MODEL_BASE_URL = 'https://pub-7498def9b7534803a929ed9b8ed645dc.r2.dev/cat-planet/models/';
 const MODEL_FILE = 'black-cat.glb';
 const MODEL_SCALE = 2.6; // model thật: cao 0.32m, dài 0.50m; phóng ~2.6x để dấu chân (~1.3) bằng mèo vẽ tạm — con số ước lượng, xem render live rồi chỉnh
+const CHUM_FILE = 'chum.glb'; // Tripo — Chum xám-trắng (bicolor Anh lông ngắn), thay mèo vẽ tạm
+const CHUM_SCALE = 1.3; // model thật: cao 0.96, dài 1.00; phóng 1.3x để dấu chân (~1.3) bằng Miu + mèo vẽ tạm — con số ước lượng, xem render live rồi chỉnh
+let chumCat = null;      // gltf.scene — Chum Tripo (không rig, không clip)
+let chumReady = false;
 let furPattern = 'black'; // mặc định: mèo đen (mèo kỷ niệm đã mất, có halo)
 let started = false;
 let modelCat = null;      // gltf.scene — mèo đen Vinish
@@ -854,8 +858,17 @@ let sleepPose = 'curled';
 let happyTimer = 0;
 let groomNod = 0;
 
-function makeProceduralCat(pattern) {
-  const f = FURS[pattern] || FURS.tabby;
+function makeProceduralCat(def) {
+  // def: chuỗi pattern cũ ('tabby'/'bicolor'/'black') hoặc object tham số ngoại hình.
+  if (typeof def === 'string') def = { ...(FURS[def] || FURS.tabby) };
+  const f = {
+    body: 0xf2a65a, belly: 0xfde3c0, stripe: null, ear: 0xf2a0a8, paw: 0xf2a65a,
+    eyeL: 0x2b2b2b, eyeR: null, ears: 'point', fluff: 1, scale: 1, shortLegs: false,
+    patch: null, points: null, spots: null, blindEye: null, stretch: 1,
+    ...def,
+  };
+  f.headY = f.shortLegs ? 0.9 : 0.98;
+  f.bodyY = f.shortLegs ? 0.44 : 0.52;
   const g = new THREE.Group();
   const bodyG = new THREE.Group(); // squash & stretch ở đây
   g.add(bodyG);
@@ -865,12 +878,12 @@ function makeProceduralCat(pattern) {
 
   // thân múp
   const body = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 18), matBody));
-  body.scale.set(1, 0.82, 1.18);
-  body.position.y = 0.52;
+  body.scale.set(f.fluff, 0.82 * f.fluff, 1.18 * f.fluff * f.stretch);
+  body.position.y = f.bodyY;
   bodyG.add(body);
   // bụng
   const belly = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), matBelly);
-  belly.scale.set(0.72, 0.66, 0.9);
+  belly.scale.set(0.72 * f.fluff, 0.66 * f.fluff, 0.9 * f.fluff * f.stretch);
   belly.position.set(0, 0.44, 0.2);
   bodyG.add(belly);
   // vằn (chỉ mẫu cam vằn)
@@ -883,26 +896,51 @@ function makeProceduralCat(pattern) {
       bodyG.add(ring);
     });
   }
+  // mảng màu (tam thể/đồi mồi): 2 mảng dẹt lồi nhẹ trên thân
+  if (f.patch) {
+    const patchMat = std(f.patch);
+    [[-0.3, 0.78, 0.05], [0.28, 0.72, -0.38]].forEach(([x, y, z]) => {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), patchMat);
+      p.scale.set(1, 0.55, 1.1);
+      p.position.set(x * f.fluff, y * f.fluff, z * f.fluff);
+      bodyG.add(p);
+    });
+  }
+  // đốm trên lưng (Mù: đốm mướp xám)
+  if (f.spots) {
+    const spotMat = std(f.spots);
+    [[0, 0.92, -0.15], [-0.26, 0.86, -0.4], [0.26, 0.88, 0.2]].forEach(([x, y, z]) => {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), spotMat);
+      s.scale.set(1, 0.5, 1.2);
+      s.position.set(x * f.fluff, y * f.fluff, z * f.fluff);
+      bodyG.add(s);
+    });
+  }
 
   // đầu
   const headG = new THREE.Group();
-  headG.position.set(0, 0.98, 0.52);
+  headG.position.set(0, f.headY, 0.52);
   bodyG.add(headG);
   const head = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 18), matBody));
-  head.scale.set(1, 0.92, 0.95);
+  head.scale.set(f.fluff, 0.92 * f.fluff, 0.95 * f.fluff);
   headG.add(head);
-  // tai
+  // tai: point (nhọn thường) / fold (tai cụp, gập về trước) / short (tai ngắn)
   const earGeo = new THREE.ConeGeometry(0.15, 0.32, 12);
   const earInnerGeo = new THREE.ConeGeometry(0.08, 0.18, 10);
   const matEar = std(f.ear);
+  const earOuterMat = f.points ? std(f.points) : matBody;
   [-1, 1].forEach((s) => {
-    const ear = new THREE.Mesh(earGeo, matBody);
+    const ear = new THREE.Mesh(earGeo, earOuterMat);
     ear.position.set(0.22 * s, 0.34, 0);
     ear.rotation.z = -0.28 * s;
+    if (f.ears === 'fold') { ear.rotation.x = 0.85; ear.scale.y = 0.62; ear.position.set(0.22 * s, 0.3, 0.06); }
+    else if (f.ears === 'short') { ear.scale.y = 0.55; ear.position.y = 0.29; }
     headG.add(ear);
     const inner = new THREE.Mesh(earInnerGeo, matEar);
     inner.position.set(0.21 * s, 0.3, 0.07);
     inner.rotation.z = -0.28 * s;
+    if (f.ears === 'fold') { inner.rotation.x = 0.85; inner.scale.y = 0.62; inner.position.set(0.21 * s, 0.26, 0.12); }
+    else if (f.ears === 'short') { inner.scale.y = 0.55; inner.position.y = 0.25; }
     headG.add(inner);
   });
   // mõm + mũi
@@ -914,15 +952,20 @@ function makeProceduralCat(pattern) {
   nose.scale.set(1.3, 0.8, 0.6);
   nose.position.set(0, -0.08, 0.4);
   headG.add(nose);
-  // mắt
+  // mắt: mỗi bên một màu riêng (Cave: một xanh một vàng; Chó: cả hai xanh)
   const eyeGeo = new THREE.SphereGeometry(0.055, 12, 10);
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.25 });
   const hlGeo = new THREE.SphereGeometry(0.018, 8, 6);
   const hlMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const eyes = [];
   [-1, 1].forEach((s) => {
-    const eye = new THREE.Mesh(eyeGeo, eyeMat);
+    const col = s < 0 ? f.eyeL : (f.eyeR ?? f.eyeL);
+    const eye = new THREE.Mesh(eyeGeo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.25 }));
     eye.position.set(0.15 * s, 0.05, 0.36);
+    // mắt mù: nhắm tịt lại, xám đục
+    if ((s < 0 && f.blindEye === 'left') || (s > 0 && f.blindEye === 'right')) {
+      eye.scale.set(0.15, 0.15, 0.15);
+      eye.material.color.set(0x777777);
+    }
     headG.add(eye);
     const hl = new THREE.Mesh(hlGeo, hlMat);
     hl.position.set(0.13 * s, 0.08, 0.405);
@@ -930,13 +973,13 @@ function makeProceduralCat(pattern) {
     eyes.push(eye);
   });
 
-  // chân (4 cục tròn múp)
-  const matPaw = std(f.paw);
+  // chân (4 cục tròn múp) — mèo xiêm: chân theo màu điểm (points)
+  const matPaw = std(f.points || f.paw);
   const paws = [];
   [[-0.22, 0.34], [0.22, 0.34], [-0.22, -0.34], [0.22, -0.34]].forEach(([x, z]) => {
     const paw = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), matPaw));
-    paw.scale.y = 0.7;
-    paw.position.set(x, 0.1, z);
+    paw.scale.y = f.shortLegs ? 0.45 : 0.7;
+    paw.position.set(x, f.shortLegs ? 0.08 : 0.1, z);
     bodyG.add(paw);
     paws.push(paw);
   });
@@ -951,15 +994,16 @@ function makeProceduralCat(pattern) {
     new THREE.Vector3(0, 0.58, -0.38),
     new THREE.Vector3(0, 0.76, -0.18),
   ]);
-  const tail = shadowed(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.09, 10), matBody));
+  const tail = shadowed(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.09 * f.fluff, 10), matBody));
   tailG.add(tail);
   const tailTip = new THREE.Mesh(
     new THREE.SphereGeometry(0.1, 12, 10),
-    std(f.stripe ? f.stripe : f.body));
+    std(f.points || (f.stripe ? f.stripe : f.body)));
   tailTip.position.set(0, 0.76, -0.18);
   tailG.add(tailTip);
 
-  return { group: g, parts: { bodyG, headG, eyes, paws, tailG, body, head } };
+  g.scale.setScalar(f.scale); // kích cỡ riêng từng mèo (Mèe 0.5, Tiểu Cường/Zuốc/Lúa ~1.35)
+  return { group: g, parts: { bodyG, headG, eyes, paws, tailG, body, head, headY: f.headY, blindEye: f.blindEye } };
 }
 
 function buildCat(pattern) {
@@ -1015,27 +1059,32 @@ function applyStateClip() {
 function poseProceduralCat(g, parts, pose) {
   if (!parts) return;
   const { bodyG, headG, eyes, tailG } = parts;
+  // tỉ lệ mắt: mắt mù luôn nhắm tịt (x 0.15), mắt thường mở (x 1) — áp cho cả reset lẫn ngủ
+  const eyeX = (i, open) => {
+    const blind = (parts.blindEye === 'left' && i === 0) || (parts.blindEye === 'right' && i === 1);
+    return blind ? 0.15 : open;
+  };
   // reset về mặc định rồi áp tư thế
   bodyG.scale.set(1, 1, 1);
   bodyG.rotation.set(0, 0, 0);
   bodyG.position.set(0, 0, 0);
-  headG.position.set(0, 0.98, 0.52);
+  headG.position.set(0, parts.headY || 0.98, 0.52);
   headG.rotation.set(0, 0, 0);
   tailG.rotation.set(0, 0, 0);
   g.rotation.z = 0;
-  eyes.forEach((e) => e.scale.set(1, 1, 1));
+  eyes.forEach((e, i) => e.scale.set(eyeX(i, 1), 1, 1));
 
   if (pose === 'sleep-curled') {
     bodyG.scale.set(1.12, 0.62, 1.05);
     headG.position.set(0, 0.72, 0.42);
     headG.rotation.x = 0.55;
     tailG.rotation.y = 2.1; // đuôi quấn quanh người
-    eyes.forEach((e) => e.scale.set(1, 0.08, 1));
+    eyes.forEach((e, i) => e.scale.set(eyeX(i, 1), 0.08, 1));
   } else if (pose === 'sleep-side') {
     g.rotation.z = 1.32; // nằm nghiêng
     bodyG.scale.set(1, 0.82, 1);
     headG.rotation.z = -0.35;
-    eyes.forEach((e) => e.scale.set(1, 0.08, 1));
+    eyes.forEach((e, i) => e.scale.set(eyeX(i, 1), 0.08, 1));
   } else if (pose === 'groom') {
     headG.rotation.x = 0.55; // cúi đầu liếm
   }
@@ -1200,32 +1249,143 @@ function updateCat(dt, t) {
   }
 }
 
-/* ---------------- bạn mèo (2 mèo phụ — procedural, state machine rút gọn) ------------
-   Chỉ Miu là mèo chính: nhật ký + nút dev console + vuốt ve chính đều trỏ vào Miu.
-   Bơ (tabby) và Mít (bicolor) là cư dân của hành tinh — đi dạo/ngủ/liếm lông tự do,
-   gặp nhau thì chào "Meo~", thỉnh thoảng đi theo nhau. Chơi/kết bạn thôi, không sinh sản;
-   hệ tính cách/chemistry sâu vẫn là scope sau. Tên chỉ dùng trong code, không hiện UI. */
-const COMPANION_DEFS = [
-  { name: 'Bơ', pattern: 'tabby', pos: [-2.5, 0, 2.5] },
-  { name: 'Mít', pattern: 'bicolor', pos: [2.5, 0, -2.0] },
+/* ---------------- gia phả mèo nhà khầy — 18 mèo thật (procedural, presence + looks only; Chum đã là model Tripo .glb) ------------
+   Bơ/Mít (mèo placeholder) đã gỡ. Miu vẫn là mèo chính duy nhất: nhật ký + dev console + fade.
+   18 mèo này là cư dân: đi dạo/ngủ/liếm lông, gặp nhau chào "Meo~", thỉnh thoảng đi theo nhau.
+   Mèo đã mất (Cave, Kê, Nu, Ze Chó): có halo + không bóng, như Miu. Mèo còn sống: có bóng.
+   Chưa làm ở lượt này (scope sau, remodel các mèo còn lại theo từng đặc điểm bằng model thật):
+   trò phá phách của Tiểu Cường, Kê ăn dâu, Sôn Lào đuổi Tiểu Cường,
+   giới hạn tương tác sống–chết, Chum nói chuyện. Tên chỉ dùng trong code + readout dev,
+   không hiện UI chính. */
+const CAT_DEFS = [
+  // Cave — đã mất — mèo Nga lông dài, 2 mắt 2 màu (trái xanh, phải vàng), huyền thoại dẫn người chơi vào
+  { name: 'Cave', deceased: true, body: 0xb8c4cc, belly: 0xe8edf0, ear: 0xf2a0a8, paw: 0xb8c4cc, eyeL: 0x4da6ff, eyeR: 0xffc94d, fluff: 1.25, scale: 1.05, pos: [-1.2, 0, -4.2] },
+  // Tiểu Cường — mèo ta tam thể/đồi mồi nâu vàng, già, mập ú
+  { name: 'Tiểu Cường', body: 0xd9a05b, belly: 0xf2d492, patch: 0x8a5a2b, ear: 0xf2a0a8, paw: 0xd9a05b, scale: 1.35, pos: [4.0, 0, 4.4] },
+  // Kê — đã mất — silver Anh lông ngắn, ngoan hiền
+  { name: 'Kê', deceased: true, body: 0xc0c8d0, belly: 0xe6eaee, ear: 0xf2a0a8, paw: 0xc0c8d0, pos: [-5.0, 0, -0.4] },
+  // Nu — đã mất — lông xù đen nâu dài, ngầu, hơi to/xù hơn
+  { name: 'Nu', deceased: true, body: 0x4a3527, belly: 0x6b4a35, ear: 0xf2a0a8, paw: 0x4a3527, fluff: 1.3, scale: 1.12, pos: [-0.5, 0, 5.6] },
+  // Ze Chó — đã mất — mèo ta ốm dài, tam thể (nốt ruồi ở miệng bỏ qua ở lượt này — quá nhỏ để thấy)
+  { name: 'Ze Chó', deceased: true, body: 0xd8c49a, belly: 0xf2e3c0, patch: 0x9a6b3f, ear: 0xf2a0a8, paw: 0xd8c49a, stretch: 1.2, scale: 0.9, pos: [5.8, 0, -3.2] },
+  // Cháo Lòng — vàng trắng kem nhạt
+  { name: 'Cháo Lòng', body: 0xf2e3c0, belly: 0xfff8e8, ear: 0xf2a0a8, paw: 0xf2e3c0, scale: 0.95, pos: [2.8, 0, -5.2] },
+  // Chó — mèo xiêm lực lưỡng, mắt xanh
+  { name: 'Chó', body: 0xf5ead6, belly: 0xfff8ec, points: 0x8a6a52, ear: 0xf2a0a8, paw: 0xf5ead6, eyeL: 0x4da6ff, eyeR: 0x4da6ff, scale: 1.08, pos: [-5.8, 0, 2.2] },
+  // Sôn Lào — Anh lông ngắn xám xanh, tai ngắn, chân lùn
+  { name: 'Sôn Lào', body: 0x8a97a3, belly: 0xd8dde2, ear: 0xf2a0a8, paw: 0x8a97a3, ears: 'short', shortLegs: true, scale: 0.95, pos: [0.2, 0, -2.6] },
+  // Chum — bicolor Anh lông ngắn (xám xanh + trắng) — model Tripo .glb, lỗi tải thì fallback mèo vẽ tạm
+  { name: 'Chum', glb: 'chum.glb', body: 0x8a97a3, belly: 0xffffff, ear: 0xf2a0a8, paw: 0xffffff, pos: [-2.8, 0, 1.8] },
+  // Pịa — xám xanh, tai cụp
+  { name: 'Pịa', body: 0x8a97a3, belly: 0xd8dde2, ear: 0xf2a0a8, paw: 0x8a97a3, ears: 'fold', pos: [3.6, 0, -0.6] },
+  // Zuốc — xám xanh, tai ngắn, tròn mũm mĩm
+  { name: 'Zuốc', body: 0x8a97a3, belly: 0xd8dde2, ear: 0xf2a0a8, paw: 0x8a97a3, ears: 'short', scale: 1.3, pos: [-4.2, 0, 4.6] },
+  // Lúa — golden, tai cụp, siêu múp
+  { name: 'Lúa', body: 0xd9a441, belly: 0xf2d492, ear: 0xf2a0a8, paw: 0xd9a441, ears: 'fold', scale: 1.35, pos: [6.4, 0, 0.8] },
+  // Moẳn — golden nâu đen
+  { name: 'Moẳn', body: 0x9a6b2f, belly: 0xc08a4a, ear: 0xf2a0a8, paw: 0x9a6b2f, pos: [-1.0, 0, -5.6] },
+  // Hèo — golden nâu đen, nhỏ con, rất nhanh
+  { name: 'Hèo', body: 0x9a6b2f, belly: 0xc08a4a, ear: 0xf2a0a8, paw: 0x9a6b2f, scale: 0.75, pos: [1.4, 0, 4.6] },
+  // Gái — golden nâu đen
+  { name: 'Gái', body: 0x9a6b2f, belly: 0xc08a4a, ear: 0xf2a0a8, paw: 0x9a6b2f, pos: [-6.0, 0, -3.4] },
+  // Mèe — đen tuyền, tí hon như mèo con 2 tháng tuổi, không lớn nổi
+  { name: 'Mèe', body: 0x1a1a1e, belly: 0x26262c, ear: 0xf2a0a8, paw: 0x1a1a1e, scale: 0.5, pos: [0.0, 0, 1.9] },
+  // Khỉ — nâu đen siêu xù dài
+  { name: 'Khỉ', body: 0x3d2b1f, belly: 0x5a4030, ear: 0xf2a0a8, paw: 0x3d2b1f, fluff: 1.35, scale: 1.05, pos: [-3.0, 0, -5.0] },
+  // Mù — trắng, đốm mướp xám trên lưng, chột mắt trái
+  { name: 'Mù', body: 0xf5f5f0, belly: 0xffffff, spots: 0x9aa0a8, ear: 0xf2a0a8, paw: 0xf5f5f0, blindEye: 'left', pos: [4.6, 0, 5.4] },
 ];
 let companions = [];
 let greetCooldown = 0;
 let greetPartnerMain = null; // group của mèo đang chào Miu (nếu có)
 
+function makeHaloSprite(scale) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, opacity: 0.9, depthWrite: false }));
+  s.scale.setScalar(2.2 * scale);
+  s.visible = true;
+  scene.add(s);
+  return s;
+}
+function setProceduralShadow(parts, on) {
+  if (!parts) return;
+  const meshes = [parts.body, parts.head, ...parts.paws, ...(parts.tailG ? parts.tailG.children : [])];
+  meshes.forEach((m) => { if (m && m.isMesh) m.castShadow = on; });
+}
 function spawnCompanions() {
-  COMPANION_DEFS.forEach((d) => {
-    const { group, parts } = makeProceduralCat(d.pattern);
+  CAT_DEFS.forEach((d) => {
+    if (d.glb) {
+      // mèo có model .glb (Chum): nhóm rỗng chờ model tải nền; lỗi tải -> fallback mèo vẽ tạm
+      const group = new THREE.Group();
+      group.position.set(...d.pos);
+      scene.add(group);
+      const c = {
+        name: d.name, group, parts: null, def: d, isGLB: true, glbModel: null,
+        scale: d.scale || 1, deceased: !!d.deceased,
+        state: 'sit', timer: rand(4, 9), target: new THREE.Vector3(),
+        sleepPose: 'curled', happy: 0, groomNod: 0, phase: Math.random() * Math.PI * 2,
+        greetWith: null, followTarget: null, followIsMain: false, retarget: 0,
+        halo: null, haloH: 1.7 * (d.scale || 1),
+      };
+      companions.push(c);
+      loadChumGLB(c);
+      return;
+    }
+    const { group, parts } = makeProceduralCat(d);
     group.position.set(...d.pos);
     scene.add(group);
     const c = {
-      name: d.name, group, parts,
+      name: d.name, group, parts, scale: d.scale || 1, deceased: !!d.deceased,
       state: 'sit', timer: rand(4, 9), target: new THREE.Vector3(),
       sleepPose: 'curled', happy: 0, groomNod: 0, phase: Math.random() * Math.PI * 2,
       greetWith: null, followTarget: null, followIsMain: false, retarget: 0,
+      halo: null, haloH: 1.7 * (d.scale || 1),
     };
+    if (d.deceased) {
+      c.halo = makeHaloSprite(d.scale || 1);
+      setProceduralShadow(parts, false); // mèo đã mất: không bóng, có halo
+    }
     poseProceduralCat(group, parts, 'sit');
     companions.push(c);
+  });
+}
+/* ---- Chum .glb (Tripo, không rig/clip): tư thế = scale/rotation của model, như Miu ---- */
+function poseGLBCompanion(c, pose) {
+  const m = c.glbModel;
+  if (!m) return;
+  m.scale.setScalar(CHUM_SCALE);
+  m.rotation.set(0, 0, 0);
+  m.position.y = 0;
+  c.group.rotation.z = 0;
+  if (pose === 'sleep-curled') {
+    m.scale.set(CHUM_SCALE * 1.12, CHUM_SCALE * 0.62, CHUM_SCALE * 1.05);
+  } else if (pose === 'sleep-side') {
+    c.group.rotation.z = 1.32;
+    m.scale.set(CHUM_SCALE, CHUM_SCALE * 0.82, CHUM_SCALE);
+  } else if (pose === 'groom') {
+    m.rotation.x = 0.18; // cúi nhẹ — model không có clip liếm lông
+  }
+}
+function poseCompanion(c, pose) {
+  if (c.isGLB) poseGLBCompanion(c, pose);
+  else poseProceduralCat(c.group, c.parts, pose);
+}
+function loadChumGLB(c) {
+  new GLTFLoader().loadAsync(MODEL_BASE_URL + CHUM_FILE).then((gltf) => {
+    chumCat = gltf.scene;
+    chumCat.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+    chumCat.scale.setScalar(CHUM_SCALE);
+    c.glbModel = chumCat;
+    c.group.add(chumCat);
+    chumReady = true;
+    poseGLBCompanion(c, c.state === 'sleep' ? (c.sleepPose === 'curled' ? 'sleep-curled' : 'sleep-side') : 'sit');
+  }).catch((e) => {
+    console.warn('Không tải được model Chum, giữ mèo vẽ tạm:', e);
+    // fallback: mèo vẽ tạm, gắn vào đúng nhóm của Chum để raycast/chào nhau không đổi
+    const { group: pg, parts } = makeProceduralCat(c.def);
+    c.group.add(pg);
+    c.parts = parts;
+    c.isGLB = false;
+    poseProceduralCat(c.group, parts, 'sit');
   });
 }
 function pickCompanionState(c) {
@@ -1246,14 +1406,14 @@ function setCompanionState(c, next, duration, partner) {
     if (Math.hypot(c.target.x - 3.2, c.target.z - 2.2) < 2.0) c.target.x = -c.target.x; // tránh đi xuống hồ
   } else if (next === 'sleep') {
     c.sleepPose = Math.random() < 0.5 ? 'curled' : 'side';
-    poseProceduralCat(c.group, c.parts, c.sleepPose === 'curled' ? 'sleep-curled' : 'sleep-side');
+    poseCompanion(c, c.sleepPose === 'curled' ? 'sleep-curled' : 'sleep-side');
   } else if (next === 'sit') {
-    poseProceduralCat(c.group, c.parts, 'sit');
+    poseCompanion(c, 'sit');
   } else if (next === 'groom') {
-    poseProceduralCat(c.group, c.parts, 'groom');
+    poseCompanion(c, 'groom');
   } else if (next === 'greet') {
     c.greetWith = partner || null;
-    poseProceduralCat(c.group, c.parts, 'sit');
+    poseCompanion(c, 'sit');
   } else if (next === 'follow') {
     // đi theo Miu (50%) hoặc mèo còn lại — không theo mèo đang ngủ
     const others = companions.filter((o) => o !== c && o.state !== 'sleep');
@@ -1263,7 +1423,7 @@ function setCompanionState(c, next, duration, partner) {
       c.followTarget = pick(others);
     } else {
       c.state = 'sit'; c.timer = rand(3, 6);
-      poseProceduralCat(c.group, c.parts, 'sit');
+      poseCompanion(c, 'sit');
       return;
     }
     c.retarget = 0;
@@ -1279,14 +1439,14 @@ function faceToward(group, targetPos, dt) {
 }
 function updateCompanion(c, dt, t) {
   const { group, parts } = c;
-  const { bodyG, headG, paws, tailG } = parts;
+  const { bodyG, headG, paws, tailG } = parts || {}; // mèo .glb: parts null -> mọi khối dưới đều phải guard
   // đuôi vẫy nhẹ luôn
   if (tailG) {
     const wagSpeed = c.happy > 0 ? 14 : 3.2;
     tailG.rotation.y = Math.sin(t * wagSpeed + c.phase) * (c.happy > 0 ? 0.45 : 0.18);
   }
   // thở nhẹ khi ngồi/liếm lông
-  if ((c.state === 'sit' || c.state === 'groom') && c.happy <= 0) {
+  if (bodyG && (c.state === 'sit' || c.state === 'groom') && c.happy <= 0) {
     const b = 1 + Math.sin(t * 2.2 + c.phase) * 0.02;
     bodyG.scale.y = (parts.baseScaleY || 1) * b;
     bodyG.scale.x = parts.baseScaleX || 1;
@@ -1295,15 +1455,20 @@ function updateCompanion(c, dt, t) {
   if (c.happy > 0) {
     c.happy -= dt;
     const k = Math.abs(Math.sin(c.happy * 9));
-    bodyG.scale.y = 1 - 0.12 * k;
-    bodyG.scale.x = 1 + 0.08 * k;
-    headG.rotation.z = Math.sin(c.happy * 9) * 0.12;
-    if (c.happy <= 0) poseProceduralCat(group, parts, c.state === 'sleep' ? (c.sleepPose === 'curled' ? 'sleep-curled' : 'sleep-side') : 'sit');
+    if (bodyG) {
+      bodyG.scale.y = 1 - 0.12 * k;
+      bodyG.scale.x = 1 + 0.08 * k;
+      headG.rotation.z = Math.sin(c.happy * 9) * 0.12;
+    } else if (c.isGLB && c.glbModel) {
+      c.glbModel.scale.set(CHUM_SCALE * (1 + 0.08 * k), CHUM_SCALE * (1 - 0.12 * k), CHUM_SCALE);
+    }
+    if (c.happy <= 0) poseCompanion(c, c.state === 'sleep' ? (c.sleepPose === 'curled' ? 'sleep-curled' : 'sleep-side') : 'sit');
   }
   // liếm lông: đầu gật nhẹ
   if (c.state === 'groom') {
     c.groomNod += dt;
-    headG.rotation.x = 0.55 + Math.sin(c.groomNod * 5) * 0.12;
+    if (headG) headG.rotation.x = 0.55 + Math.sin(c.groomNod * 5) * 0.12;
+    else if (c.isGLB && c.glbModel) c.glbModel.rotation.x = 0.18 + Math.sin(c.groomNod * 5) * 0.05;
   }
   // đi bộ / đi theo
   if (c.state === 'walk' || c.state === 'follow') {
@@ -1329,18 +1494,22 @@ function updateCompanion(c, dt, t) {
       if (dist < 0.18) {
         setCompanionState(c, 'sit', rand(3, 7));
       } else {
-        const speed = 1.15;
+        const speed = 1.15 * (c.scale || 1); // mèo nhỏ đi chậm lại theo cỡ người
         const step = Math.min(dist, speed * dt);
         group.position.x += (dx / dist) * step;
         group.position.z += (dz / dist) * step;
         faceToward(group, c.target, dt);
         const bounce = Math.abs(Math.sin(t * 9 + c.phase));
-        bodyG.position.y = bounce * 0.06;
-        bodyG.scale.y = 1 - bounce * 0.05;
-        paws[0].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + c.phase)) * 0.09;
-        paws[1].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + Math.PI + c.phase)) * 0.09;
-        paws[2].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + Math.PI + c.phase)) * 0.09;
-        paws[3].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + c.phase)) * 0.09;
+        if (bodyG && paws) {
+          bodyG.position.y = bounce * 0.06;
+          bodyG.scale.y = 1 - bounce * 0.05;
+          paws[0].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + c.phase)) * 0.09;
+          paws[1].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + Math.PI + c.phase)) * 0.09;
+          paws[2].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + Math.PI + c.phase)) * 0.09;
+          paws[3].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + c.phase)) * 0.09;
+        } else if (c.isGLB && c.glbModel) {
+          c.glbModel.position.y = bounce * 0.05; // nảy nhẹ cả model khi đi (không có clip Walk)
+        }
       }
     }
   }
@@ -1358,7 +1527,7 @@ function updateCompanion(c, dt, t) {
 }
 function petCompanion(c) {
   c.happy = 1.6;
-  const top = c.group.position.clone().add(new THREE.Vector3(0, 1.8, 0));
+  const top = c.group.position.clone().add(new THREE.Vector3(0, 1.8 * (c.scale || 1), 0));
   spawnBubble('Meo~', top, 'bubble');
   spawnBubble('❤', top.clone().add(new THREE.Vector3(0.35, 0.1, 0)), 'heart');
 }
@@ -1379,7 +1548,7 @@ function startGreeting(A, B) {
     } else {
       setCompanionState(X.c, 'greet', dur, X === A ? B.group : A.group);
     }
-    const top = X.group.position.clone().add(new THREE.Vector3(0, 1.8, 0));
+    const top = X.group.position.clone().add(new THREE.Vector3(0, 1.8 * (X.group.scale.x || 1), 0));
     spawnBubble('Meo~', top, 'bubble');
   });
   const mid = A.group.position.clone().add(B.group.position).multiplyScalar(0.5).add(new THREE.Vector3(0, 1.9, 0));
@@ -1395,7 +1564,7 @@ function updateGreetings(dt) {
   companions.forEach((c) => {
     if (c.state === 'greet' && c.greetWith) {
       faceToward(c.group, c.greetWith.position, dt);
-      if (Math.random() < dt * 0.25) spawnBubble('❤', c.group.position.clone().add(new THREE.Vector3(0, 1.7, 0)), 'heart');
+      if (Math.random() < dt * 0.25) spawnBubble('❤', c.group.position.clone().add(new THREE.Vector3(0, 1.7 * (c.scale || 1), 0)), 'heart');
     }
   });
   if (greetCooldown > 0 || !cat) return;
@@ -1842,11 +2011,18 @@ function tickReadout() {
   if (el('roTimer')) el('roTimer').textContent = Math.max(0, stateTimer).toFixed(0) + 's';
   if (el('roPos') && cat) el('roPos').textContent = cat.position.x.toFixed(1) + ', ' + cat.position.z.toFixed(1);
   if (el('roFade')) el('roFade').textContent = fadeVal + '%';
-  if (el('roPals')) el('roPals').textContent = companions.length ? companions.map((c) => c.state).join(' • ') : '—';
+  if (el('roPals')) {
+    const greeting = companions.filter((c) => c.state === 'greet').map((c) => c.name);
+    el('roPals').textContent = companions.length
+      ? companions.length + ' con' + (greeting.length ? ' • chào: ' + greeting.join(', ') : '')
+      : '—';
+  }
   if (el('roFps')) el('roFps').textContent = _fps.toFixed(0);
   if (el('roCalls')) el('roCalls').textContent = renderer.info.render.calls;
   if (el('roTris')) el('roTris').textContent = renderer.info.render.triangles.toLocaleString('vi-VN');
   if (haloOn && cat) halo.position.set(cat.position.x, 1.7, cat.position.z);
+  // halo của mèo đã mất đi theo từng con
+  companions.forEach((c) => { if (c.halo) c.halo.position.set(c.group.position.x, c.haloH, c.group.position.z); });
 }
 setInterval(tickReadout, 300);
 

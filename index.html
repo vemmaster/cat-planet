@@ -321,6 +321,7 @@
     <div class="dev-slider-row"><span>Phai</span><input type="range" id="fadeSlider" min="0" max="100" value="0" step="5"><b id="fadeVal">0%</b></div>
     <div class="dev-row"><button class="seg" id="careBtn" type="button">💗 Chăm (+25% hồi màu)</button></div>
     <label class="dev-toggle"><input type="checkbox" id="haloToggle" checked> Halo mèo kỷ niệm (mờ, không bóng, hơi sáng)</label>
+    <label class="dev-toggle"><input type="checkbox" id="nameTagToggle" checked> 🏷️ Tên mèo</label>
   </div>
 
   <div class="dev-sec">
@@ -1014,6 +1015,13 @@ function makeProceduralCat(def) {
 function buildCat(pattern) {
   if (cat) {
     scene.remove(cat);
+    if (miuTag) { // bảng tên cũ đi theo mèo cũ — gỡ khỏi danh sách + dispose texture
+      const i = nameTagSprites.indexOf(miuTag);
+      if (i >= 0) nameTagSprites.splice(i, 1);
+      if (miuTag.material.map) miuTag.material.map.dispose();
+      miuTag.material.dispose();
+      miuTag = null;
+    }
     // chỉ dispose geometry của mèo vẽ tạm — geometry của model .glb dùng chung, dispose sẽ hỏng model
     if (catParts) cat.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
   }
@@ -1029,6 +1037,7 @@ function buildCat(pattern) {
     cat = g;
     modelActive = true;
     setPose('sit');
+    miuTag = attachNameTag(g, 'Miu', 1.55, 0.3);
     return g;
   }
   const { group, parts } = makeProceduralCat(pattern);
@@ -1037,6 +1046,7 @@ function buildCat(pattern) {
   cat = group;
   catParts = parts;
   setPose('sit');
+  miuTag = attachNameTag(group, 'Miu', 1.68, 0.3);
   return group;
 }
 
@@ -1311,6 +1321,54 @@ function makeHaloSprite(scale) {
   scene.add(s);
   return s;
 }
+/* ---- bảng tên nổi trên đầu mèo: sprite + canvas, vẽ 1 lần (tên không đổi) ---- */
+let nameTagsOn = true;
+const nameTagSprites = [];
+let miuTag = null;
+function makeNameTag(name, height) {
+  const h = 128, pad = 28;
+  const meas = document.createElement('canvas').getContext('2d');
+  let size = 64;
+  meas.font = `bold ${size}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+  const tw = meas.measureText(name).width;
+  const w = Math.min(640, Math.ceil(tw) + pad * 2 + 24);
+  if (tw > w - pad * 2) size = Math.max(34, Math.floor(64 * (w - pad * 2) / tw));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const r = h / 2 - 4, x0 = 4, y0 = 4, w0 = w - 8, h0 = h - 8;
+  g.beginPath();
+  g.moveTo(x0 + r, y0);
+  g.arcTo(x0 + w0, y0, x0 + w0, y0 + h0, r);
+  g.arcTo(x0 + w0, y0 + h0, x0, y0 + h0, r);
+  g.arcTo(x0, y0 + h0, x0, y0, r);
+  g.arcTo(x0, y0, x0 + w0, y0, r);
+  g.closePath();
+  g.fillStyle = '#fff8ee'; g.fill();
+  g.strokeStyle = 'rgba(74,63,53,0.35)'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#4a3f35';
+  g.font = `bold ${size}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(name, w / 2, h / 2 + 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  s.scale.set(height * (w / h), height, 1);
+  s.renderOrder = 10; // luôn vẽ trên halo (halo cũng là sprite trong suốt)
+  return s;
+}
+function attachNameTag(group, name, y, height) {
+  const s = makeNameTag(name, height);
+  s.position.set(0, y, 0);
+  s.visible = nameTagsOn;
+  group.add(s);
+  nameTagSprites.push(s);
+  return s;
+}
+function setNameTags(on) {
+  nameTagsOn = on;
+  nameTagSprites.forEach((s) => { s.visible = on; });
+  const t = document.querySelector('#nameTagToggle'); if (t) t.checked = on;
+}
 function setProceduralShadow(parts, on) {
   if (!parts) return;
   const meshes = [parts.body, parts.head, ...parts.paws, ...(parts.tailG ? parts.tailG.children : [])];
@@ -1334,6 +1392,7 @@ function spawnCompanions() {
         halo: null, haloH: 1.7 * (d.scale || 1),
       };
       companions.push(c);
+      attachNameTag(group, d.name, d.glb === 'mee.glb' ? 0.88 : 1.45, d.glb === 'mee.glb' ? 0.21 : 0.3);
       if (d.glb === 'mee.glb') loadMeeGLB(c); else loadChumGLB(c);
       return;
     }
@@ -1352,6 +1411,7 @@ function spawnCompanions() {
       setProceduralShadow(parts, false); // mèo đã mất: không bóng, có halo
     }
     poseProceduralCat(group, parts, 'sit');
+    attachNameTag(group, d.name, 1.68, 0.3);
     companions.push(c);
   });
 }
@@ -1973,6 +2033,7 @@ function resetDev() {
   document.querySelectorAll('[data-fur-dev]').forEach((b) => b.classList.toggle('active', b.dataset.furDev === 'black'));
   applyFade(0);
   setHalo(true);
+  setNameTags(true);
   clouds.forEach((c) => { c.visible = true; });
   sparkles.visible = true;
   butterflies.forEach((b) => { b.visible = true; });
@@ -2019,6 +2080,7 @@ document.querySelectorAll('[data-fur-dev]').forEach((b) => b.addEventListener('c
 document.querySelector('#fadeSlider').addEventListener('input', (e) => applyFade(+e.target.value));
 document.querySelector('#careBtn').addEventListener('click', () => applyFade(fadeVal - 25));
 document.querySelector('#haloToggle').addEventListener('change', (e) => setHalo(e.target.checked));
+document.querySelector('#nameTagToggle').addEventListener('change', (e) => setNameTags(e.target.checked));
 document.querySelector('#wobbleBtn').addEventListener('click', () => flowerData.forEach((f) => { f.wobble = 1; }));
 document.querySelector('#burstBtn').addEventListener('click', () => {
   if (cat) spawnBurst(cat.position.clone().add(new THREE.Vector3(0, 0.8, 0)));

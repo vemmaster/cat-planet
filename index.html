@@ -445,6 +445,11 @@ const CHUM_FILE = 'chum.glb'; // Tripo — Chum xám-trắng (bicolor Anh lông 
 const CHUM_SCALE = 1.3; // model thật: cao 0.96, dài 1.00; phóng 1.3x để dấu chân (~1.3) bằng Miu + mèo vẽ tạm — con số ước lượng, xem render live rồi chỉnh
 let chumCat = null;      // gltf.scene — Chum Tripo (không rig, không clip)
 let chumReady = false;
+const MEE_FILE = 'mee.glb'; // Tripo — Mèe đen tuyền tí hon, thay mèo vẽ tạm
+const MEE_SCALE = 0.9; // model thật: cao 0.751, dài 1.00 (mặt hướng -x); phóng 0.9x -> cao ~0.68, bằng nửa mèo thường (~1.35) — con số ước lượng, xem render live rồi chỉnh
+const MEE_YAW = Math.PI / 2; // model mặt hướng -x; xoay +90° để mặt hướng +z như mèo vẽ tạm
+let meeCat = null;       // gltf.scene — Mèe Tripo (không rig, không clip)
+let meeReady = false;
 let furPattern = 'black'; // mặc định: mèo đen (mèo kỷ niệm đã mất, có halo)
 let started = false;
 let modelCat = null;      // gltf.scene — mèo đen Vinish
@@ -1288,8 +1293,8 @@ const CAT_DEFS = [
   { name: 'Hèo', body: 0x9a6b2f, belly: 0xc08a4a, ear: 0xf2a0a8, paw: 0x9a6b2f, scale: 0.75, pos: [1.4, 0, 4.6] },
   // Gái — golden nâu đen
   { name: 'Gái', body: 0x9a6b2f, belly: 0xc08a4a, ear: 0xf2a0a8, paw: 0x9a6b2f, pos: [-6.0, 0, -3.4] },
-  // Mèe — đen tuyền, tí hon như mèo con 2 tháng tuổi, không lớn nổi
-  { name: 'Mèe', body: 0x1a1a1e, belly: 0x26262c, ear: 0xf2a0a8, paw: 0x1a1a1e, scale: 0.5, pos: [0.0, 0, 1.9] },
+  // Mèe — đen tuyền, tí hon như mèo con 2 tháng tuổi, không lớn nổi — model Tripo .glb, lỗi tải thì fallback mèo vẽ tạm
+  { name: 'Mèe', glb: 'mee.glb', body: 0x1a1a1e, belly: 0x26262c, ear: 0xf2a0a8, paw: 0x1a1a1e, scale: 0.5, pos: [0.0, 0, 1.9] },
   // Khỉ — nâu đen siêu xù dài
   { name: 'Khỉ', body: 0x3d2b1f, belly: 0x5a4030, ear: 0xf2a0a8, paw: 0x3d2b1f, fluff: 1.35, scale: 1.05, pos: [-3.0, 0, -5.0] },
   // Mù — trắng, đốm mướp xám trên lưng, chột mắt trái
@@ -1314,12 +1319,14 @@ function setProceduralShadow(parts, on) {
 function spawnCompanions() {
   CAT_DEFS.forEach((d) => {
     if (d.glb) {
-      // mèo có model .glb (Chum): nhóm rỗng chờ model tải nền; lỗi tải -> fallback mèo vẽ tạm
+      // mèo có model .glb (Chum/Mèe): nhóm rỗng chờ model tải nền; lỗi tải -> fallback mèo vẽ tạm
       const group = new THREE.Group();
       group.position.set(...d.pos);
       scene.add(group);
       const c = {
         name: d.name, group, parts: null, def: d, isGLB: true, glbModel: null,
+        glbScale: d.glb === 'mee.glb' ? MEE_SCALE : CHUM_SCALE,
+        glbYaw: d.glb === 'mee.glb' ? MEE_YAW : 0,
         scale: d.scale || 1, deceased: !!d.deceased,
         state: 'sit', timer: rand(4, 9), target: new THREE.Vector3(),
         sleepPose: 'curled', happy: 0, groomNod: 0, phase: Math.random() * Math.PI * 2,
@@ -1327,7 +1334,7 @@ function spawnCompanions() {
         halo: null, haloH: 1.7 * (d.scale || 1),
       };
       companions.push(c);
-      loadChumGLB(c);
+      if (d.glb === 'mee.glb') loadMeeGLB(c); else loadChumGLB(c);
       return;
     }
     const { group, parts } = makeProceduralCat(d);
@@ -1348,19 +1355,20 @@ function spawnCompanions() {
     companions.push(c);
   });
 }
-/* ---- Chum .glb (Tripo, không rig/clip): tư thế = scale/rotation của model, như Miu ---- */
+/* ---- mèo .glb (Tripo, không rig/clip): tư thế = scale/rotation của model, như Miu ---- */
 function poseGLBCompanion(c, pose) {
   const m = c.glbModel;
   if (!m) return;
-  m.scale.setScalar(CHUM_SCALE);
-  m.rotation.set(0, 0, 0);
+  const s = c.glbScale || CHUM_SCALE;
+  m.scale.setScalar(s);
+  m.rotation.set(0, c.glbYaw || 0, 0);
   m.position.y = 0;
   c.group.rotation.z = 0;
   if (pose === 'sleep-curled') {
-    m.scale.set(CHUM_SCALE * 1.12, CHUM_SCALE * 0.62, CHUM_SCALE * 1.05);
+    m.scale.set(s * 1.12, s * 0.62, s * 1.05);
   } else if (pose === 'sleep-side') {
     c.group.rotation.z = 1.32;
-    m.scale.set(CHUM_SCALE, CHUM_SCALE * 0.82, CHUM_SCALE);
+    m.scale.set(s, s * 0.82, s);
   } else if (pose === 'groom') {
     m.rotation.x = 0.18; // cúi nhẹ — model không có clip liếm lông
   }
@@ -1381,6 +1389,25 @@ function loadChumGLB(c) {
   }).catch((e) => {
     console.warn('Không tải được model Chum, giữ mèo vẽ tạm:', e);
     // fallback: mèo vẽ tạm, gắn vào đúng nhóm của Chum để raycast/chào nhau không đổi
+    const { group: pg, parts } = makeProceduralCat(c.def);
+    c.group.add(pg);
+    c.parts = parts;
+    c.isGLB = false;
+    poseProceduralCat(c.group, parts, 'sit');
+  });
+}
+function loadMeeGLB(c) {
+  new GLTFLoader().loadAsync(MODEL_BASE_URL + MEE_FILE).then((gltf) => {
+    meeCat = gltf.scene;
+    meeCat.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+    meeCat.scale.setScalar(MEE_SCALE);
+    c.glbModel = meeCat;
+    c.group.add(meeCat);
+    meeReady = true;
+    poseGLBCompanion(c, c.state === 'sleep' ? (c.sleepPose === 'curled' ? 'sleep-curled' : 'sleep-side') : 'sit');
+  }).catch((e) => {
+    console.warn('Không tải được model Mèe, giữ mèo vẽ tạm:', e);
+    // fallback: mèo vẽ tạm, gắn vào đúng nhóm của Mèe để raycast/chào nhau không đổi
     const { group: pg, parts } = makeProceduralCat(c.def);
     c.group.add(pg);
     c.parts = parts;
@@ -1460,7 +1487,8 @@ function updateCompanion(c, dt, t) {
       bodyG.scale.x = 1 + 0.08 * k;
       headG.rotation.z = Math.sin(c.happy * 9) * 0.12;
     } else if (c.isGLB && c.glbModel) {
-      c.glbModel.scale.set(CHUM_SCALE * (1 + 0.08 * k), CHUM_SCALE * (1 - 0.12 * k), CHUM_SCALE);
+      const s = c.glbScale || CHUM_SCALE;
+      c.glbModel.scale.set(s * (1 + 0.08 * k), s * (1 - 0.12 * k), s);
     }
     if (c.happy <= 0) poseCompanion(c, c.state === 'sleep' ? (c.sleepPose === 'curled' ? 'sleep-curled' : 'sleep-side') : 'sit');
   }

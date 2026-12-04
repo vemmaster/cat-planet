@@ -59,6 +59,14 @@
     font-size: 13px; font-weight: 600; padding: 8px 16px; border-radius: 999px;
     box-shadow: var(--shadow); max-width: calc(100vw - 24px); line-height: 1.45;
   }
+  #disclaimer {
+    position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+    z-index: 10; pointer-events: none; text-align: center;
+    color: var(--ink-soft); opacity: 0.75;
+    font-size: 11px; font-weight: 500; padding: 4px 12px; border-radius: 999px;
+    background: rgba(255, 250, 242, 0.6);
+    max-width: calc(100vw - 24px); line-height: 1.45;
+  }
 
   /* ---------- floating bubbles (Meo~ / hearts / Zzz) ---------- */
   #bubbles { position: fixed; inset: 0; z-index: 8; pointer-events: none; overflow: hidden; }
@@ -238,8 +246,9 @@
 </div>
 
 <div id="hint">Chạm vào hoa để hoa rung &nbsp;•&nbsp; Chạm vào mèo để vuốt ve &nbsp;•&nbsp; Chạm vào vườn để bóng di chuyển — mèo sẽ tới quấn quýt</div>
+<div id="disclaimer">Mèo ở đây là phiên bản kỷ niệm, được dựng lại từ ảnh và lời kể của chủ để chủ vào thăm — không phải mèo còn sống thật.</div>
 
-<div id="start">
+<div id="start" class="hidden">
   <div class="card">
     <h1>🐾 Hành Tinh Mèo</h1>
     <p class="sub">Chào mừng tới <b>Đồng Cỏ Nắng</b> — khu vườn đầu tiên của hành tinh.<br>
@@ -1792,13 +1801,14 @@ document.querySelectorAll('.fur').forEach((btn) => {
     furPattern = btn.dataset.fur;
   });
 });
-$('#enterBtn').addEventListener('click', () => {
+function enterWorld() {
   buildCat(furPattern);
   $('#start').classList.add('hidden');
   started = true;
   logDiary('visit');
   setState('sit', 5);
-});
+}
+$('#enterBtn').addEventListener('click', enterWorld);
 
 /* ---------------- resize ---------------- */
 window.addEventListener('resize', () => {
@@ -2668,10 +2678,10 @@ new GLTFLoader().loadAsync(MODEL_BASE_URL + MODEL_FILE).then((gltf) => {
 });
 
 /* ---------------- init ---------------- */
-buildCat('black');
 spawnCompanions();
 setHalo(true);
 applyCamMode('iso');
+enterWorld(); // vào thẳng thế giới, không bắt chọn mèo (mặc định: mèo đen kỷ niệm)
 animate();
 </script>
 </body>

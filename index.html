@@ -883,10 +883,13 @@ function makeProceduralCat(def) {
     patch: null, points: null, spots: null, blindEye: null, stretch: 1,
     ...def,
   };
-  // SHAPE DEMO kiểu KCR (D.3) — hội tụ đủ để khầy preview: thân dài:cao = 1,72; chân = 0,90 × dài thân
-  // (quy ước như demo motion trước: chân/cột sống = bodyY / dài thân). Đầu thu nhỏ nhẹ. Mèo GLB không đổi.
-  f.bodyY = f.shortLegs ? 0.77 : 1.40;
-  f.headY = f.bodyY + 0.46;
+  // REBUILD kiểu KCR (D.3) — ổ bánh mì nằm ngang, đầu ở TRƯỚC ngang thân (không đội trên đầu):
+  // thân dài:cao = 1,72; bodyY ≈ 0,68 (chân ngắn kiểu KCR: chân/cột sống ≈ 0,44 theo quy ước
+  // bodyY / dài thân); đầu ở mặt trước (+z) ngang thân. Mèo GLB không đổi.
+  f.bodyY = f.shortLegs ? 0.52 : 0.68;
+  f.headY = f.bodyY + 0.08; // đầu ngang thân, không đội trên lưng
+  f.headZ = 0.82; // đầu ở mặt trước của thân (thân dài tới z ±0,78)
+  f.headTopY = f.headY + 0.43; // chóp tai — mốc treo bảng tên/halo
   const g = new THREE.Group();
   const bodyG = new THREE.Group(); // squash & stretch ở đây
   g.add(bodyG);
@@ -937,7 +940,7 @@ function makeProceduralCat(def) {
 
   // đầu
   const headG = new THREE.Group();
-  headG.position.set(0, f.headY, 0.52);
+  headG.position.set(0, f.headY, f.headZ);
   bodyG.add(headG);
   const head = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 18), matBody));
   head.scale.set(f.fluff, 0.92 * f.fluff, 0.95 * f.fluff);
@@ -990,13 +993,25 @@ function makeProceduralCat(def) {
     headG.add(hl);
     eyes.push(eye);
   });
+  // ria: 3 sợi mỗi bên, như xương Mustach của KCR (D.2) — sợi mảnh trắng trên mõm
+  const whiskerGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.30, 5);
+  const whiskerMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  [-1, 1].forEach((s) => {
+    [0, 1, 2].forEach((k) => {
+      const w = new THREE.Mesh(whiskerGeo, whiskerMat);
+      w.position.set(0.10 * s, -0.10 + (k - 1) * 0.035, 0.34);
+      w.rotation.z = -s * (1.15 + k * 0.12);
+      w.rotation.x = (k - 1) * 0.18;
+      headG.add(w);
+    });
+  });
 
   // chân dài kiểu KCR (SHAPE DEMO): chân thật từ hông xuống đất, đung đưa quanh hông khi đi
   // (trước đây chỉ là 4 cục tròn múp ở đáy thân). Mèo xiêm: chân theo màu điểm (points)
   const matPaw = std(f.points || f.paw);
   const paws = [];
   const pawBase = [];
-  const hipY = f.bodyY - 0.30; // hông nằm trong thân, trên đáy thân 0,15
+  const hipY = f.bodyY - 0.26; // hông nằm trong thân, chân ngắn kiểu KCR thò ra dưới bụng
   const legLen = hipY - 0.06; // chân chạm gần sát đất
   [[-0.22, 0.34], [0.22, 0.34], [-0.22, -0.34], [0.22, -0.34]].forEach(([x, z]) => {
     const legG = new THREE.Group();
@@ -1033,7 +1048,7 @@ function makeProceduralCat(def) {
   tailG.add(tailTip);
 
   g.scale.setScalar(f.scale); // kích cỡ riêng từng mèo (Mèe 0.5, Tiểu Cường/Zuốc/Lúa ~1.35)
-  return { group: g, parts: { bodyG, headG, eyes, paws, tailG, body, head, headY: f.headY, blindEye: f.blindEye, pawBase, pawBaseY: hipY, legLen, legFactor: f.shortLegs ? 0.55 : 1 } };
+  return { group: g, parts: { bodyG, headG, eyes, paws, tailG, body, head, headY: f.headY, headZ: f.headZ, headTopY: f.headTopY, blindEye: f.blindEye, pawBase, pawBaseY: hipY, legLen, legFactor: f.shortLegs ? 0.55 : 1 } };
 }
 
 function buildCat(pattern) {
@@ -1070,7 +1085,7 @@ function buildCat(pattern) {
   cat = group;
   catParts = parts;
   setPose('sit');
-  miuTag = attachNameTag(group, 'Miu', 2.50, 0.3);
+  miuTag = attachNameTag(group, 'Miu', 1.55, 0.3);
   return group;
 }
 
@@ -1099,8 +1114,9 @@ function applyStateClip() {
    tiến theo QUÃNG ĐƯỜNG đã đi (không theo thời gian) nên chân không trượt:
    chân ngắn thì bước ngắn + nhanh hơn, chân dài thì bước dài hơn. */
 function gaitStrideLen(scale, legLen) {
-  // sải chân = 0,82 × dài chân: chân đung đưa ±0,42 rad thì bàn chân đi hết đúng 1 sải, không trượt
-  return 0.82 * (legLen || 1) * scale;
+  // không trượt: chân đung đưa ±0,42 rad thì bàn chân đi 2×L×sin(0,42) mỗi nửa chu kỳ,
+  // tức 4×L×sin(0,42) ≈ 1,63×L mỗi chu kỳ đầy đủ — thân đi đúng từng đó thì chân chạm đất đứng yên
+  return 1.63 * (legLen || 1) * scale;
 }
 function gaitPhaseStep(step, scale, legLen) {
   return (step / gaitStrideLen(scale, legLen)) * Math.PI * 2;
@@ -1129,7 +1145,7 @@ function poseProceduralCat(g, parts, pose) {
   bodyG.scale.set(1, 1, 1);
   bodyG.rotation.set(0, 0, 0);
   bodyG.position.set(0, 0, 0);
-  headG.position.set(0, parts.headY || 0.98, 0.52);
+  headG.position.set(0, parts.headY || 0.76, parts.headZ || 0.82);
   headG.rotation.set(0, 0, 0);
   tailG.rotation.set(0, 0, 0);
   g.rotation.z = 0;
@@ -1139,8 +1155,8 @@ function poseProceduralCat(g, parts, pose) {
 
   if (pose === 'sleep-curled') {
     bodyG.scale.set(1.12, 0.62, 1.05);
-    headG.position.set(0, (parts.headY || 1.86) - 0.30, 0.42);
-    headG.rotation.x = 0.55;
+    headG.position.set(0, (parts.headY || 0.76) - 0.10, (parts.headZ || 0.82) - 0.18); // đầu gục xuống trước, về phía chân trước
+    headG.rotation.x = 0.85; // mũi chúc xuống chân
     tailG.rotation.y = 2.1; // đuôi quấn quanh người
     eyes.forEach((e, i) => e.scale.set(eyeX(i, 1), 0.08, 1));
   } else if (pose === 'sleep-side') {
@@ -1293,7 +1309,7 @@ function updateCat(dt, t) {
   } else if (catState === 'snuggle') {
     // cọ cọ bên bóng của chủ
     cat.rotation.z = Math.sin(t * 1.6) * 0.06;
-    if (Math.random() < dt * 0.25) spawnBubble('❤', cat.position.clone().add(new THREE.Vector3(0, modelActive ? 1.7 : 2.5, 0)), 'heart');
+    if (Math.random() < dt * 0.25) spawnBubble('❤', cat.position.clone().add(new THREE.Vector3(0, modelActive ? 1.7 : 1.5, 0)), 'heart');
   }
 
   // đếm giờ đổi trạng thái
@@ -1456,14 +1472,14 @@ function spawnCompanions() {
       sleepPose: 'curled', happy: 0, groomNod: 0, phase: Math.random() * Math.PI * 2,
       gaitPhase: 0, stateT: 0,
       greetWith: null, followTarget: null, followIsMain: false, retarget: 0,
-      halo: null, haloH: 2.5 * (d.scale || 1),
+      halo: null, haloH: (parts.headTopY + 0.30) * (d.scale || 1),
     };
     if (d.deceased) {
       c.halo = makeHaloSprite(d.scale || 1);
       setProceduralShadow(parts, false); // mèo đã mất: không bóng, có halo
     }
     poseProceduralCat(group, parts, 'sit');
-    attachNameTag(group, d.name, 2.50, 0.3);
+    attachNameTag(group, d.name, parts.headTopY + 0.36, 0.3);
     companions.push(c);
   });
 }
@@ -1688,7 +1704,7 @@ function updateCompanion(c, dt, t) {
 }
 function petCompanion(c) {
   c.happy = 1.6;
-  const topH = (c.parts ? 2.5 : 1.8) * (c.scale || 1);
+  const topH = (c.parts ? (c.parts.headTopY + 0.36) : 1.8) * (c.scale || 1);
   const top = c.group.position.clone().add(new THREE.Vector3(0, topH, 0));
   spawnBubble('Meo~', top, 'bubble');
   spawnBubble('❤', top.clone().add(new THREE.Vector3(0.35, 0.1, 0)), 'heart');
@@ -1710,11 +1726,11 @@ function startGreeting(A, B) {
     } else {
       setCompanionState(X.c, 'greet', dur, X === A ? B.group : A.group);
     }
-    const topH = X.main ? (modelActive ? 1.8 : 2.5) : ((X.c && X.c.parts) ? 2.5 : 1.8);
+    const topH = X.main ? (modelActive ? 1.8 : 1.55) : ((X.c && X.c.parts) ? (X.c.parts.headTopY + 0.36) : 1.8);
     const top = X.group.position.clone().add(new THREE.Vector3(0, topH * (X.group.scale.x || 1), 0));
     spawnBubble('Meo~', top, 'bubble');
   });
-  const mid = A.group.position.clone().add(B.group.position).multiplyScalar(0.5).add(new THREE.Vector3(0, 2.2, 0));
+  const mid = A.group.position.clone().add(B.group.position).multiplyScalar(0.5).add(new THREE.Vector3(0, 1.7, 0));
   spawnBubble('❤', mid, 'heart');
 }
 function updateGreetings(dt) {
@@ -1722,12 +1738,12 @@ function updateGreetings(dt) {
   // quay mặt về phía nhau + tim thỉnh thoảng trong lúc chào
   if (cat && catState === 'greet' && greetPartnerMain) {
     faceToward(cat, greetPartnerMain.position, dt);
-    if (Math.random() < dt * 0.25) spawnBubble('❤', cat.position.clone().add(new THREE.Vector3(0, modelActive ? 1.7 : 2.5, 0)), 'heart');
+    if (Math.random() < dt * 0.25) spawnBubble('❤', cat.position.clone().add(new THREE.Vector3(0, modelActive ? 1.7 : 1.5, 0)), 'heart');
   } else if (catState !== 'greet') greetPartnerMain = null;
   companions.forEach((c) => {
     if (c.state === 'greet' && c.greetWith) {
       faceToward(c.group, c.greetWith.position, dt);
-      if (Math.random() < dt * 0.25) spawnBubble('❤', c.group.position.clone().add(new THREE.Vector3(0, (c.parts ? 2.5 : 1.7) * (c.scale || 1), 0)), 'heart');
+      if (Math.random() < dt * 0.25) spawnBubble('❤', c.group.position.clone().add(new THREE.Vector3(0, (c.parts ? (c.parts.headTopY + 0.31) : 1.7) * (c.scale || 1), 0)), 'heart');
     }
   });
   if (greetCooldown > 0 || !cat) return;
@@ -1850,7 +1866,7 @@ function petCat() {
   if (!cat) return;
   happyTimer = 1.6;
   if (modelActive) { playClip('Meow'); meowTimer = meowDur; } // vuốt ve -> mèo kêu, xong về clip trạng thái
-  const top = cat.position.clone().add(new THREE.Vector3(0, 1.8, 0));
+  const top = cat.position.clone().add(new THREE.Vector3(0, modelActive ? 1.8 : 1.55, 0));
   spawnBubble('Meo~', top, 'bubble');
   spawnBubble('❤', top.clone().add(new THREE.Vector3(0.35, 0.1, 0)), 'heart');
   logDiary('pet');
@@ -2190,7 +2206,7 @@ function tickReadout() {
   if (el('roFps')) el('roFps').textContent = _fps.toFixed(0);
   if (el('roCalls')) el('roCalls').textContent = renderer.info.render.calls;
   if (el('roTris')) el('roTris').textContent = renderer.info.render.triangles.toLocaleString('vi-VN');
-  if (haloOn && cat) halo.position.set(cat.position.x, modelActive ? 1.7 : 2.5, cat.position.z);
+  if (haloOn && cat) halo.position.set(cat.position.x, modelActive ? 1.7 : 1.5, cat.position.z);
   // halo của mèo đã mất đi theo từng con
   companions.forEach((c) => { if (c.halo) c.halo.position.set(c.group.position.x, c.haloH, c.group.position.z); });
 }

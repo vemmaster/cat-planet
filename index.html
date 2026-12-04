@@ -1299,9 +1299,9 @@ function updateCat(dt, t) {
   }
 }
 
-/* ---------------- gia phả mèo nhà khầy — 18 mèo thật (procedural, presence + looks only; Chum đã là model Tripo .glb) ------------
+/* ---------------- gia phả mèo nhà khầy — 19 mèo thật (procedural, presence + looks only; Chum đã là model Tripo .glb) ------------
    Bơ/Mít (mèo placeholder) đã gỡ. Miu vẫn là mèo chính duy nhất: nhật ký + dev console + fade.
-   18 mèo này là cư dân: đi dạo/ngủ/liếm lông, gặp nhau chào "Meo~", thỉnh thoảng đi theo nhau.
+   19 mèo này là cư dân: đi dạo/ngủ/liếm lông, gặp nhau chào "Meo~", thỉnh thoảng đi theo nhau.
    Mèo đã mất (Cave, Kê, Nu, Ze Chó): có halo + không bóng, như Miu. Mèo còn sống: có bóng.
    Chưa làm ở lượt này (scope sau, remodel các mèo còn lại theo từng đặc điểm bằng model thật):
    trò phá phách của Tiểu Cường, Kê ăn dâu, Sôn Lào đuổi Tiểu Cường,
@@ -1344,6 +1344,8 @@ const CAT_DEFS = [
   { name: 'Khỉ', body: 0x3d2b1f, belly: 0x5a4030, ear: 0xf2a0a8, paw: 0x3d2b1f, fluff: 1.35, scale: 1.05, pos: [-3.0, 0, -5.0] },
   // Mù — trắng, đốm mướp xám trên lưng, chột mắt trái
   { name: 'Mù', body: 0xf5f5f0, belly: 0xffffff, spots: 0x9aa0a8, ear: 0xf2a0a8, paw: 0xf5f5f0, blindEye: 'left', pos: [4.6, 0, 5.4] },
+  // Hèo hoang — mèo hoang đực, mướp trắng (trắng + mảng mướp xám), chảnh — KHÁC Hèo (con của Zuốc + Lúa)
+  { name: 'Hèo hoang', body: 0xf5f5f0, belly: 0xffffff, patch: 0x9aa0a8, ear: 0xf2a0a8, paw: 0xf5f5f0, pos: [-2.2, 0, -1.0] },
 ];
 let companions = [];
 let greetCooldown = 0;

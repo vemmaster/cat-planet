@@ -872,6 +872,7 @@ let walkTarget = new THREE.Vector3();
 let sleepPose = 'curled';
 let happyTimer = 0;
 let groomNod = 0;
+let gaitPhase = 0; // pha dáng đi của Miu (tiến theo quãng đường, không theo thời gian)
 
 function makeProceduralCat(def) {
   // def: chuỗi pattern cũ ('tabby'/'bicolor'/'black') hoặc object tham số ngoại hình.
@@ -882,8 +883,10 @@ function makeProceduralCat(def) {
     patch: null, points: null, spots: null, blindEye: null, stretch: 1,
     ...def,
   };
-  f.headY = f.shortLegs ? 0.9 : 0.98;
-  f.bodyY = f.shortLegs ? 0.44 : 0.52;
+  // tỉ lệ kiểu KCR (D.3): thân dài : cao ≈ 4,3 : 2,5; chân ≈ 0,90 × cột sống —
+  // mèo vẽ tạm vẫn giữ dáng plush tròn, chỉ nới nhẹ: thân dài hơn, chân dài hơn
+  f.headY = f.shortLegs ? 0.94 : 1.02;
+  f.bodyY = f.shortLegs ? 0.47 : 0.56;
   const g = new THREE.Group();
   const bodyG = new THREE.Group(); // squash & stretch ở đây
   g.add(bodyG);
@@ -893,13 +896,13 @@ function makeProceduralCat(def) {
 
   // thân múp
   const body = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 18), matBody));
-  body.scale.set(f.fluff, 0.82 * f.fluff, 1.18 * f.fluff * f.stretch);
+  body.scale.set(f.fluff, 0.82 * f.fluff, 1.24 * f.fluff * f.stretch);
   body.position.y = f.bodyY;
   bodyG.add(body);
   // bụng
   const belly = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), matBelly);
-  belly.scale.set(0.72 * f.fluff, 0.66 * f.fluff, 0.9 * f.fluff * f.stretch);
-  belly.position.set(0, 0.44, 0.2);
+  belly.scale.set(0.72 * f.fluff, 0.66 * f.fluff, 0.94 * f.fluff * f.stretch);
+  belly.position.set(0, 0.48, 0.2);
   bodyG.add(belly);
   // vằn (chỉ mẫu cam vằn)
   if (f.stripe) {
@@ -991,12 +994,14 @@ function makeProceduralCat(def) {
   // chân (4 cục tròn múp) — mèo xiêm: chân theo màu điểm (points)
   const matPaw = std(f.points || f.paw);
   const paws = [];
+  const pawBase = [];
   [[-0.22, 0.34], [0.22, 0.34], [-0.22, -0.34], [0.22, -0.34]].forEach(([x, z]) => {
     const paw = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), matPaw));
-    paw.scale.y = f.shortLegs ? 0.45 : 0.7;
-    paw.position.set(x, f.shortLegs ? 0.08 : 0.1, z);
+    paw.scale.y = f.shortLegs ? 0.5 : 0.8;
+    paw.position.set(x, f.shortLegs ? 0.09 : 0.11, z);
     bodyG.add(paw);
     paws.push(paw);
+    pawBase.push({ x, y: paw.position.y, z });
   });
 
   // đuôi cong lên
@@ -1018,7 +1023,7 @@ function makeProceduralCat(def) {
   tailG.add(tailTip);
 
   g.scale.setScalar(f.scale); // kích cỡ riêng từng mèo (Mèe 0.5, Tiểu Cường/Zuốc/Lúa ~1.35)
-  return { group: g, parts: { bodyG, headG, eyes, paws, tailG, body, head, headY: f.headY, blindEye: f.blindEye } };
+  return { group: g, parts: { bodyG, headG, eyes, paws, tailG, body, head, headY: f.headY, blindEye: f.blindEye, pawBase, pawBaseY: f.shortLegs ? 0.09 : 0.11, legFactor: f.shortLegs ? 0.55 : 1 } };
 }
 
 function buildCat(pattern) {
@@ -1079,10 +1084,33 @@ function applyStateClip() {
   else playClip('Sit');
 }
 
+/* ---- dáng đi kiểu KCR: clip in-place, root kéo bởi code di chuyển ----
+   Chu kỳ đi chuẩn 1.27s @ 2.0 m/s (stand_walk, 38 frame @30fps); pha dáng đi
+   tiến theo QUÃNG ĐƯỜNG đã đi (không theo thời gian) nên chân không trượt:
+   chân ngắn thì bước ngắn + nhanh hơn, chân dài thì bước dài hơn. */
+function gaitStrideLen(scale, legFactor) {
+  return 0.85 * scale * (0.65 + 0.35 * legFactor);
+}
+function gaitPhaseStep(step, scale, legFactor) {
+  return (step / gaitStrideLen(scale, legFactor)) * Math.PI * 2;
+}
+function applyGait(parts, phase, legFactor) {
+  // trot chéo: trước-trái + sau-phải, rồi đổi bên; chân đung đưa tại chỗ, thân chỉ lắc nhẹ
+  if (!parts || !parts.paws) return;
+  const amp = 0.16 * legFactor, lift = 0.11 * legFactor;
+  parts.paws.forEach((p, i) => {
+    const ph = phase + ((i === 0 || i === 3) ? 0 : Math.PI);
+    const b = parts.pawBase[i];
+    p.position.z = b.z + Math.sin(ph) * amp;
+    p.position.y = b.y + Math.max(0, Math.cos(ph)) * lift;
+  });
+  parts.bodyG.rotation.z = Math.sin(phase) * 0.03; // lắc nhẹ, KHÔNG nảy lên xuống
+}
+
 /* ---- tư thế ---- */
 function poseProceduralCat(g, parts, pose) {
   if (!parts) return;
-  const { bodyG, headG, eyes, tailG } = parts;
+  const { bodyG, headG, eyes, tailG, paws } = parts;
   // tỉ lệ mắt: mắt mù luôn nhắm tịt (x 0.15), mắt thường mở (x 1) — áp cho cả reset lẫn ngủ
   const eyeX = (i, open) => {
     const blind = (parts.blindEye === 'left' && i === 0) || (parts.blindEye === 'right' && i === 1);
@@ -1097,6 +1125,8 @@ function poseProceduralCat(g, parts, pose) {
   tailG.rotation.set(0, 0, 0);
   g.rotation.z = 0;
   eyes.forEach((e, i) => e.scale.set(eyeX(i, 1), 1, 1));
+  // chân về vị trí nghỉ (hết đi là chân không còn lơ lửng giữa nhịp)
+  if (paws && parts.pawBase) paws.forEach((p, i) => { const b = parts.pawBase[i]; p.position.set(b.x, b.y, b.z); });
 
   if (pose === 'sleep-curled') {
     bodyG.scale.set(1.12, 0.62, 1.05);
@@ -1244,15 +1274,11 @@ function updateCat(dt, t) {
       while (dA > Math.PI) dA -= Math.PI * 2;
       while (dA < -Math.PI) dA += Math.PI * 2;
       cat.rotation.y += dA * Math.min(1, dt * 6);
-      // nảy chân kiểu lò xo — model .glb đã có chân bước trong clip Walk
+      // dáng đi in-place kiểu KCR: chân đung đưa tại chỗ, code kéo root — không nảy
+      // (model .glb đã có chân bước trong clip Walk nên nhánh này chỉ chạy khi Miu là mèo vẽ tạm)
       if (catParts) {
-        const bounce = Math.abs(Math.sin(t * 9));
-        bodyG.position.y = bounce * 0.06;
-        bodyG.scale.y = 1 - bounce * 0.05;
-        paws[0].position.y = 0.1 + Math.max(0, Math.sin(t * 9)) * 0.09;
-        paws[1].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + Math.PI)) * 0.09;
-        paws[2].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + Math.PI)) * 0.09;
-        paws[3].position.y = 0.1 + Math.max(0, Math.sin(t * 9)) * 0.09;
+        gaitPhase += gaitPhaseStep(step, 1, catParts.legFactor || 1);
+        applyGait(catParts, gaitPhase, catParts.legFactor || 1);
       }
     }
   } else if (catState === 'snuggle') {
@@ -1397,6 +1423,7 @@ function spawnCompanions() {
         scale: d.scale || 1, deceased: !!d.deceased,
         state: 'sit', timer: rand(4, 9), target: new THREE.Vector3(),
         sleepPose: 'curled', happy: 0, groomNod: 0, phase: Math.random() * Math.PI * 2,
+        gaitPhase: 0, stateT: 0,
         greetWith: null, followTarget: null, followIsMain: false, retarget: 0,
         halo: null, haloH: 1.7 * (d.scale || 1),
       };
@@ -1412,6 +1439,7 @@ function spawnCompanions() {
       name: d.name, group, parts, scale: d.scale || 1, deceased: !!d.deceased,
       state: 'sit', timer: rand(4, 9), target: new THREE.Vector3(),
       sleepPose: 'curled', happy: 0, groomNod: 0, phase: Math.random() * Math.PI * 2,
+      gaitPhase: 0, stateT: 0,
       greetWith: null, followTarget: null, followIsMain: false, retarget: 0,
       halo: null, haloH: 1.7 * (d.scale || 1),
     };
@@ -1485,14 +1513,21 @@ function loadMeeGLB(c) {
   });
 }
 function pickCompanionState(c) {
-  const table = [['sit', 0.25], ['walk', 0.3], ['groom', 0.2], ['sleep', 0.15], ['follow', 0.1]];
+  // idle hành vi ngắn kiểu KCR (yawn 4.4s, lookaround 5.6s, catchTail 12.7s) xen giữa các lần đi dạo
+  const table = [['sit', 0.22], ['walk', 0.28], ['groom', 0.18], ['sleep', 0.12], ['follow', 0.08], ['yawn', 0.05], ['lookaround', 0.04], ['tailchase', 0.03]];
   let r = Math.random();
   for (const [s, w] of table) { if ((r -= w) <= 0) return s; }
   return 'sit';
 }
+function companionDuration(n) {
+  if (n === 'sleep') return rand(18, 32);
+  if (n === 'yawn' || n === 'lookaround' || n === 'tailchase') return rand(3, 6); // idle hành vi ngắn 2–8s kiểu KCR
+  return rand(5, 12);
+}
 function setCompanionState(c, next, duration, partner) {
   c.state = next;
   c.timer = duration;
+  c.stateT = 0;
   c.greetWith = null;
   c.followTarget = null; c.followIsMain = false;
   if (next === 'walk') {
@@ -1507,6 +1542,8 @@ function setCompanionState(c, next, duration, partner) {
     poseCompanion(c, 'sit');
   } else if (next === 'groom') {
     poseCompanion(c, 'groom');
+  } else if (next === 'yawn' || next === 'lookaround' || next === 'tailchase') {
+    poseCompanion(c, 'sit'); // tư thế nền ngồi; hành vi diễn ở updateCompanion
   } else if (next === 'greet') {
     c.greetWith = partner || null;
     poseCompanion(c, 'sit');
@@ -1536,6 +1573,9 @@ function faceToward(group, targetPos, dt) {
 function updateCompanion(c, dt, t) {
   const { group, parts } = c;
   const { bodyG, headG, paws, tailG } = parts || {}; // mèo .glb: parts null -> mọi khối dưới đều phải guard
+  c.stateT = (c.stateT || 0) + dt;
+  // bao vào/ra 0.5s cho idle hành vi — chuyển tư thế dưới 1s kiểu KCR (trans 0.73–0.83s)
+  const idleEnv = Math.min(1, c.stateT / 0.5) * Math.min(1, Math.max(0, c.timer) / 0.5);
   // đuôi vẫy nhẹ luôn
   if (tailG) {
     const wagSpeed = c.happy > 0 ? 14 : 3.2;
@@ -1567,6 +1607,19 @@ function updateCompanion(c, dt, t) {
     if (headG) headG.rotation.x = 0.55 + Math.sin(c.groomNod * 5) * 0.12;
     else if (c.isGLB && c.glbModel) c.glbModel.rotation.x = 0.18 + Math.sin(c.groomNod * 5) * 0.05;
   }
+  // idle hành vi ngắn kiểu KCR (2–8s): ngáp/duỗi, nhìn quanh, đuổi đuôi
+  if (c.state === 'yawn') {
+    if (headG) headG.rotation.x = -0.35 * idleEnv; // ngửa đầu ngáp
+    else if (c.isGLB && c.glbModel) c.glbModel.rotation.x = -0.12 * idleEnv;
+    if (bodyG) bodyG.scale.z = 1 + 0.05 * idleEnv; // duỗi nhẹ
+  } else if (c.state === 'lookaround') {
+    const yaw = Math.sin(c.stateT * 1.2) * 0.5 * idleEnv;
+    if (headG) headG.rotation.y = yaw;
+    else if (c.isGLB && c.glbModel) c.glbModel.rotation.y = (c.glbYaw || 0) + Math.sin(c.stateT * 1.2) * 0.4 * idleEnv;
+  } else if (c.state === 'tailchase') {
+    group.rotation.y += dt * 2.4; // xoay đuổi đuôi
+    if (tailG) tailG.rotation.x = -0.5 * idleEnv; // đuôi vểnh lên
+  }
   // đi bộ / đi theo
   if (c.state === 'walk' || c.state === 'follow') {
     if (c.state === 'follow') {
@@ -1596,16 +1649,13 @@ function updateCompanion(c, dt, t) {
         group.position.x += (dx / dist) * step;
         group.position.z += (dz / dist) * step;
         faceToward(group, c.target, dt);
-        const bounce = Math.abs(Math.sin(t * 9 + c.phase));
+        // dáng đi in-place kiểu KCR — chân đung đưa tại chỗ, code kéo root; model .glb lướt êm, không nảy
+        c.gaitPhase = (c.gaitPhase || 0) + gaitPhaseStep(step, c.scale || 1, c.parts ? (c.parts.legFactor || 1) : 1);
         if (bodyG && paws) {
-          bodyG.position.y = bounce * 0.06;
-          bodyG.scale.y = 1 - bounce * 0.05;
-          paws[0].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + c.phase)) * 0.09;
-          paws[1].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + Math.PI + c.phase)) * 0.09;
-          paws[2].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + Math.PI + c.phase)) * 0.09;
-          paws[3].position.y = 0.1 + Math.max(0, Math.sin(t * 9 + c.phase)) * 0.09;
+          applyGait(c.parts, c.gaitPhase, c.parts.legFactor || 1);
         } else if (c.isGLB && c.glbModel) {
-          c.glbModel.position.y = bounce * 0.05; // nảy nhẹ cả model khi đi (không có clip Walk)
+          c.glbModel.position.y = 0;
+          c.glbModel.rotation.z = Math.sin(c.gaitPhase) * 0.025; // lắc nhẹ, không nảy
         }
       }
     }
@@ -1613,12 +1663,11 @@ function updateCompanion(c, dt, t) {
   // đếm giờ đổi trạng thái
   c.timer -= dt;
   if (c.timer <= 0 && c.happy <= 0) {
+    const n = pickCompanionState(c);
     if (c.state === 'sleep') {
-      const n = pickCompanionState(c);
-      setCompanionState(c, n === 'sleep' ? 'sit' : n, n === 'sleep' ? rand(3, 6) : rand(5, 12));
+      setCompanionState(c, n === 'sleep' ? 'sit' : n, n === 'sleep' ? rand(3, 6) : companionDuration(n));
     } else {
-      const n = pickCompanionState(c);
-      setCompanionState(c, n, n === 'sleep' ? rand(18, 32) : rand(5, 12));
+      setCompanionState(c, n, companionDuration(n));
     }
   }
 }
